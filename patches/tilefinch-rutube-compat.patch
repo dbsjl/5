@@ -1,7 +1,7 @@
 diff --git a/vendor/tilefinch/include/tilefinch/media_hls.h b/vendor/tilefinch/include/tilefinch/media_hls.h
 --- a/vendor/tilefinch/include/tilefinch/media_hls.h
 +++ b/vendor/tilefinch/include/tilefinch/media_hls.h
-@@ -11,7 +11,11 @@
+@@ -11,7 +11,10 @@
  #define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (64u * 1024u)
  #define MEDIA_HLS_MAXIMUM_PLAYLIST_DOWNLOAD_BYTES (2u * 1024u * 1024u)
  #define MEDIA_HLS_RETAINED_LIVE_SEGMENTS 12u
@@ -15,14 +15,7 @@ diff --git a/vendor/tilefinch/include/tilefinch/media_hls.h b/vendor/tilefinch/i
 diff --git a/vendor/tilefinch/src/media_backend_psp_policy.h b/vendor/tilefinch/src/media_backend_psp_policy.h
 --- a/vendor/tilefinch/src/media_backend_psp_policy.h
 +++ b/vendor/tilefinch/src/media_backend_psp_policy.h
-@@ -715,7 +715,7 @@
- #define PSP_MEDIA_360P_FRAME_ROWS 368u
- #define PSP_MEDIA_MPEG_DECODE_WIDTH 512u
- #define PSP_MEDIA_AVC_PROFILE_BASELINE 0x42u
- #define PSP_MEDIA_AVC_PROFILE_MAIN 0x4du
--#define PSP_MEDIA_AVC_MAXIMUM_LEVEL 30u
-+#define PSP_MEDIA_AVC_MAXIMUM_LEVEL 30u
-@@ -1918,9 +1918,16 @@
+@@ -1913,5 +1913,13 @@
      PspMediaDecoderPolicy *policy)
  {
 -    if (policy == NULL || width == 0 || height == 0
