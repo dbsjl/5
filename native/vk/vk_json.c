@@ -25,7 +25,14 @@ int rv_vk_parse_search_json(const char*s,size_t n,RvVkSearchResult*out){
 
 int rv_vk_parse_play_options_json(const char*s,size_t n,char*out,size_t cap){
  if(!s||!out||!cap||!n)return 0;out[0]=0;count=0;at=0;int root=value(s,n,0);skipws(s,n);if(root<0||at!=(int)n||tok[root].type!=OBJ)return 0;
- int bal=get(s,root,"video_balancer");if(bal<0)return 0;
- for(int i=1;i<count;i++)if(tok[i].parent==bal&&tok[i].type==STR){int v=i+1;if(v<count&&tok[v].type==STR){char candidate[RV_VK_URL_CAPACITY];decode(s,v,candidate,sizeof(candidate));if(strncmp(candidate,"https://",8)==0||strncmp(candidate,"http://",7)==0){size_t z=strlen(candidate);if(z<cap){memcpy(out,candidate,z+1);return 1;}}}}
+ int bal=get(s,root,"video_balancer");if(bal<0||tok[bal].type!=OBJ)return 0;
+ /* Tilefinch consumes HLS playlists. Prefer Rutube's explicit m3u8
+    variant instead of accidentally selecting the JSON balancer or HDS URL. */
+ int m3u8=get(s,bal,"m3u8");
+ if(m3u8>0&&tok[m3u8].type==STR){
+  decode(s,m3u8,out,cap);
+  if(strncmp(out,"https://",8)==0||strncmp(out,"http://",7)==0)return 1;
+  out[0]=0;
+ }
  return 0;
 }
