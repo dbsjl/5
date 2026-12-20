@@ -131,7 +131,7 @@ static bool load_search(const char *query)
     while (status == RV_VK_PENDING) {
         status = rv_vk_search_pump(job, &results, error, sizeof(error));
         draw_notice("Ищем видео на Rutube…", "Подождите");
-        komi_progress("vk-search");
+        komi_progress("rutube-search");
         sceKernelDelayThread(10000);
         if (komi_now_us() - started > 45000000u) {
             snprintf(error, sizeof(error), "Поиск занял слишком много времени");
@@ -185,7 +185,7 @@ static void play_video(const RvVkVideo *video)
         ++generation, 1, TILEFINCH_REQUEST_MODE_NO_CORS,
         TILEFINCH_CREDENTIALS_OMIT, true, true);
     if (!accepted) {
-        message("Плеер отклонил этот MP4-поток");
+        message("Плеер не смог открыть поток Rutube");
         draw_notice("Не удалось открыть видео", notice);
         sceKernelDelayThread(1800000);
         return;
@@ -210,7 +210,7 @@ static void play_video(const RvVkVideo *video)
         }
         (void) psp_media_open_watchdog(&komi.media);
         komi_playback_frame(&playback, player_overlay, &overlay, true);
-        komi_progress(komi.media.ui.playing ? "vk-playing" : "vk-opening");
+        komi_progress(komi.media.ui.playing ? "rutube-playing" : "rutube-opening");
         if (komi.media.ui.ended || komi.media.ui.failed) {
             /* Keep the error/status visible until the user returns. */
             sceKernelDelayThread(10000);
@@ -247,7 +247,7 @@ static bool search_dialog(void)
                 break;
             }
             if (hit(button_ok) && results.count) play_video(&results.videos[selected]);
-            komi_progress("vk-list");
+            komi_progress("rutube-list");
             sceDisplayWaitVblankStart();
         }
         if (!another_search) return true;
