@@ -29,7 +29,7 @@ static int append_encoded(char *out, size_t cap, size_t *used,
 int rv_vk_build_search_url(const char *query, const char *access_token,
                            char *url, size_t url_size)
 {
-    static const char prefix[] = "https://api.vk.com/method/video.search?q=";
+    static const char prefix[] = "https://api.vk.ru/method/video.search?q=";
     static const char middle[] = "&count=20&sort=2&adult=0&filters=vk&access_token=";
     static const char suffix[] = "&v=" RV_VK_API_VERSION;
     size_t used = 0;
