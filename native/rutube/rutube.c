@@ -55,6 +55,22 @@ static int member(const char*s,int obj,const char*name){
  for(int i=1;i<token_count;i++)if(tokens[i].parent==obj&&key_is(s,i,name))return i+1;
  return -1;
 }
+static int contains_m3u8(const char *s){
+ if(!s)return 0;
+ for(;*s;s++)if((s[0]=='.')&&(s[1]=='m'||s[1]=='M')&&(s[2]=='3')&&(s[3]=='u'||s[3]=='U')&&(s[4]=='8'))return 1;
+ return 0;
+}
+static void find_balancer_hls(const char*s,int obj,char*out,size_t cap){
+ if(obj<1||tokens[obj].type!=JT_OBJECT||!cap)return;
+ for(int i=1;i<token_count;i++){
+  if(tokens[i].parent!=obj||tokens[i].type!=JT_STRING)continue;
+  int value=i+1;
+  if(value>token_count||tokens[value].type!=JT_STRING)continue;
+  char candidate[RV_RUTUBE_URL_CAPACITY];
+  decode(s,value,candidate,sizeof(candidate));
+  if(contains_m3u8(candidate)){snprintf(out,cap,"%s",candidate);return;}
+ }
+}
 static void decode(const char*s,int k,char*out,size_t cap){
  size_t w=0;if(!cap)return;out[0]=0;if(k<1||tokens[k].type!=JT_STRING)return;
  for(size_t p=tokens[k].start;p<tokens[k].end&&w+1<cap;p++){
@@ -118,8 +134,7 @@ int rv_rutube_resolve(Budget*b,const char*id,char*out,size_t outcap,char*err,siz
   int root;if(!parse_root(r->data,r->length,&root)){ok=0;if(err&&cap){size_t preview_len=r->length<72?r->length:72;char preview[73];memcpy(preview,r->data,preview_len);preview[preview_len]=0;for(size_t z=0;z<preview_len;z++)if((unsigned char)preview[z]<32)preview[z]=' ';snprintf(err,cap,"Ответ RuTube не JSON (HTTP %ld): %.72s",r->status_code,preview);}}
   else{
    int balancer=member(r->data,root,"video_balancer");
-   int u=member(r->data,balancer,"m3u8");
-   decode(r->data,u,out,outcap);
+   find_balancer_hls(r->data,balancer,out,outcap);
    if(!out[0]){
     int live=member(r->data,root,"live_streams");
     int hls=member(r->data,live,"hls");
