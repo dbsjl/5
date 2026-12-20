@@ -46,6 +46,11 @@ static void input_update(void)
 
 static bool hit(uint32_t button) { return (pressed_buttons & button) != 0; }
 
+static const char *accept_label(void)
+{
+    return button_ok == PSP_CTRL_CIRCLE ? "O" : "X";
+}
+
 static void message(const char *value)
 {
     snprintf(notice, sizeof(notice), "%s", value ? value : "");
@@ -108,8 +113,10 @@ static void draw_list(size_t selected)
         ui_text(v, 12, y + 20, W - 8, "HLS — поток RuTube", 12, UI_TEXT_MUTED);
     }
     ui_fill(v, 0, H - FOOT, W, FOOT, UI_BAR);
-    ui_text(v, 8, H - FOOT + 5, W - 8,
-            "O — открыть   X — назад   START — новый поиск", 12, UI_TEXT_MUTED);
+    char controls[96];
+    snprintf(controls, sizeof(controls), "%s — открыть   %s — назад   START — новый поиск",
+             accept_label(), button_ok == PSP_CTRL_CIRCLE ? "X" : "O");
+    ui_text(v, 8, H - FOOT + 5, W - 8, controls, 12, UI_TEXT_MUTED);
     frame_end();
 }
 
@@ -139,8 +146,10 @@ static void player_overlay(uint16_t *v, void *opaque)
                 16, UI_TEXT);
     }
     ui_shade(v, 0, H - FOOT, W, FOOT);
-    ui_text(v, 8, H - FOOT + 5, W - 8,
-            "O — пауза   ←/→ — перемотка   X — назад", 12, UI_TEXT);
+    char controls[96];
+    snprintf(controls, sizeof(controls), "%s — пауза   ←/→ — перемотка   %s — назад",
+             accept_label(), button_ok == PSP_CTRL_CIRCLE ? "X" : "O");
+    ui_text(v, 8, H - FOOT + 5, W - 8, controls, 12, UI_TEXT);
     if (overlay && overlay->title && overlay->title[0]) {
         ui_shade(v, 0, 0, W, TOP);
         ui_text(v, 8, 6, W - 8, overlay->title, 14, UI_TEXT);
@@ -259,8 +268,10 @@ int main(int argc, char **argv)
         if (services_ready) {
             draw_notice("RVideo — RuTube", "O — поиск   START — выход");
         } else {
-            draw_notice("Нет подключения к Wi-Fi",
-                        "O — повторить   START — выход");
+            char retry[64];
+            snprintf(retry, sizeof(retry), "%s — повторить   START — выход",
+                     accept_label());
+            draw_notice("Нет подключения к Wi-Fi", retry);
         }
         input_update();
         if (hit(PSP_CTRL_START)) break;
