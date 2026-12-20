@@ -11,7 +11,6 @@
 #include "osk.h"
 #include "ui.h"
 #include "vk_job.h"
-#include "vk_token.h"
 #include "tilefinch/request_context.h"
 
 PSP_MODULE_INFO("RVideo", PSP_MODULE_USER, 0, 1);
@@ -29,7 +28,6 @@ PSP_HEAP_THRESHOLD_SIZE_KB(2048);
 
 static Budget ui_budget;
 static RvVkSearchResult results;
-static char vk_token[512];
 static char notice[192];
 static uint64_t generation;
 static uint32_t previous_buttons;
@@ -74,7 +72,7 @@ static void draw_notice(const char *line1, const char *line2)
     frame_begin();
     uint16_t *v = psp_display_back_buffer(&komi.display);
     if (v) {
-        draw_header("VK Видео");
+        draw_header("Rutube");
         int width = ui_text_width(line1 ? line1 : "", 16);
         if (width > W - 20) width = W - 20;
         ui_text(v, (W - width) / 2, H / 2 - 20, W - 10,
@@ -94,7 +92,7 @@ static void draw_list(size_t selected)
     frame_begin();
     uint16_t *v = psp_display_back_buffer(&komi.display);
     if (!v) return;
-    draw_header("Поиск VK Видео");
+    draw_header("Поиск Rutube");
     if (results.count == 0) {
         ui_text(v, 20, H / 2 - 8, W - 10, "Ничего не найдено", 16, UI_TEXT);
     }
@@ -123,7 +121,7 @@ static void draw_list(size_t selected)
 static bool load_search(const char *query)
 {
     char error[192] = {0};
-    RvVkSearchJob *job = rv_vk_search_begin(&komi.budget, query, vk_token,
+    RvVkSearchJob *job = rv_vk_search_begin(&komi.budget, query, NULL,
                                             error, sizeof(error));
     if (!job) {
         message(error[0] ? error : "Не удалось начать поиск");
@@ -134,7 +132,7 @@ static bool load_search(const char *query)
     uint64_t started = komi_now_us();
     while (status == RV_VK_PENDING) {
         status = rv_vk_search_pump(job, &results, error, sizeof(error));
-        draw_notice("Ищем видео во VK…", "Подождите");
+        draw_notice("Ищем видео на Rutube…", "Подождите");
         komi_progress("vk-search");
         sceKernelDelayThread(10000);
         if (komi_now_us() - started > 45000000u) {
@@ -144,7 +142,7 @@ static bool load_search(const char *query)
     }
     rv_vk_search_end(job);
     if (status != RV_VK_DONE) {
-        message(error[0] ? error : "Ошибка поиска VK");
+        message(error[0] ? error : "Ошибка поиска Rutube");
         return false;
     }
     message("");
@@ -174,14 +172,14 @@ static void player_overlay(uint16_t *v, void *opaque)
 static void play_video(const RvVkVideo *video)
 {
     if (!video->mp4_url[0]) {
-        message("У этого видео нет подходящего MP4-потока");
+        message("Поиск Rutube готов; поток ещё не подключён");
         draw_notice("Нельзя воспроизвести", notice);
         sceKernelDelayThread(1800000);
         return;
     }
     draw_notice("Открываем видео…", video->title);
     bool accepted = psp_media_open_page_source(
-        &komi.media, video->mp4_url, "https://vk.ru/",
+        &komi.media, video->mp4_url, "https://rutube.ru/",
         ++generation, 1, TILEFINCH_REQUEST_MODE_NO_CORS,
         TILEFINCH_CREDENTIALS_OMIT, true, true);
     if (!accepted) {
@@ -270,14 +268,6 @@ int main(int argc, char **argv)
     char path[256];
     komi_sibling_path(path, sizeof(path), "fonts/TilefinchSans-Regular.ttf");
     (void) ui_init(&ui_budget, path);
-    komi_sibling_path(path, sizeof(path), "vk_token.txt");
-    if (!rv_vk_load_token_file(path, vk_token, sizeof(vk_token))) {
-        draw_notice("Не найден vk_token.txt", "Положите токен рядом с EBOOT.PBP");
-        sceKernelDelayThread(3500000);
-        komi_log_close("missing-token");
-        sceKernelExitGame();
-        return 0;
-    }
     draw_notice("Подключаемся к Wi-Fi…", NULL);
     if (!komi_services_init()) {
         draw_notice("Нет подключения к Wi-Fi", "Проверьте сохранённую сеть 2.4 ГГц");
@@ -296,7 +286,6 @@ int main(int argc, char **argv)
         sceDisplayWaitVblankStart();
     }
     psp_media_close(&komi.media);
-    memset(vk_token, 0, sizeof(vk_token));
     komi_log_close("normal");
     sceKernelExitGame();
     return 0;
