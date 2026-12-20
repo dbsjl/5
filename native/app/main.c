@@ -10,6 +10,7 @@
 #include "komi_runtime.h"
 #include "osk.h"
 #include "ui.h"
+#include "vk_api.h"
 #include "vk_job.h"
 #include "vk_search.h"
 #include "tilefinch/request_context.h"
