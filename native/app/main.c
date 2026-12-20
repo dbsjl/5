@@ -226,7 +226,7 @@ static bool search_dialog(void)
 {
     for (;;) {
         char query[256] = "";
-        if (!osk_input("Поиск видео VK", "", query, sizeof(query)) || !query[0])
+        if (!osk_input("Поиск видео Rutube", "", query, sizeof(query)) || !query[0])
             return false;
         if (!load_search(query)) {
             draw_notice("Ошибка поиска", notice);
@@ -281,7 +281,7 @@ int main(int argc, char **argv)
     }
     komi_set_watchdog_seconds(90);
     for (;;) {
-        draw_notice("RVideo — VK Видео", "O — поиск   START — выход");
+        draw_notice("RVideo — Rutube", "O — поиск   START — выход");
         input_update();
         if (hit(PSP_CTRL_START)) break;
         if (hit(button_ok) || hit(PSP_CTRL_TRIANGLE)) (void) search_dialog();
