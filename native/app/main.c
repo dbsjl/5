@@ -150,9 +150,6 @@ static bool load_search(const char *query)
                 (int) status, (unsigned) results.count,
                 error[0] ? error : "none", komi_heap_used(), komi_heap_free());
     rv_vk_search_end(job);
-    komi_result("search handoff status=%d results=%u heap-used=%u heap-free=%u",
-                (int) status, (unsigned) results.count,
-                komi_heap_used(), komi_heap_free());
     if (status != RV_VK_DONE) {
         message(error[0] ? error : "Ошибка поиска Rutube");
         return false;
@@ -208,28 +205,19 @@ static void play_video(const RvVkVideo *video)
 {
     char stream_url[RV_VK_URL_CAPACITY] = {0};
     char error[160] = {0};
-    komi_result("play selected id=%s title-bytes=%u heap-free=%u",
-                video->video_id, (unsigned) strlen(video->title), komi_heap_free());
     draw_notice("Получаем поток Rutube…", video->title);
-    komi_result("play options request begin");
     if (!rv_vk_get_stream(&komi.budget, video->video_id, stream_url,
                           sizeof(stream_url), error, sizeof(error))) {
-        komi_result("play options FAILED error=%s heap-free=%u",
-                    error[0] ? error : "unknown", komi_heap_free());
         message(error[0] ? error : "Не удалось получить поток Rutube");
         draw_notice("Видео недоступно", notice);
         sceKernelDelayThread(1800000);
         return;
     }
-    komi_result("play options ready url-bytes=%u heap-free=%u",
-                (unsigned) strlen(stream_url), komi_heap_free());
     draw_notice("Открываем видео…", video->title);
-    komi_result("play media open begin");
     bool accepted = psp_media_open_page_source(
         &komi.media, stream_url, "https://rutube.ru/",
         ++generation, 1, TILEFINCH_REQUEST_MODE_NO_CORS,
         TILEFINCH_CREDENTIALS_OMIT, true, true);
-    komi_result("play media open accepted=%d", accepted ? 1 : 0);
     if (!accepted) {
         message("Плеер не смог открыть поток Rutube");
         draw_notice("Не удалось открыть видео", notice);
@@ -280,22 +268,12 @@ static bool search_dialog(void)
             continue;
         }
 
-        komi_result("search list enter results=%u heap-free=%u",
-                    (unsigned) results.count, komi_heap_free());
         size_t selected = 0;
-        bool first_draw = true;
         previous_buttons = ~0u;
         bool another_search = false;
         for (;;) {
-            if (first_draw) komi_result("search list first draw begin");
             draw_list(selected);
-            if (first_draw) {
-                komi_result("search list first draw done heap-free=%u", komi_heap_free());
-                first_draw = false;
-            }
             input_update();
-            if (pressed_buttons) komi_result("search list buttons=0x%08x selected=%u",
-                                             (unsigned) pressed_buttons, (unsigned) selected);
             if (hit(button_back)) return true;
             if (hit(PSP_CTRL_UP) && selected > 0) selected--;
             if (hit(PSP_CTRL_DOWN) && selected + 1 < results.count) selected++;
@@ -303,10 +281,7 @@ static bool search_dialog(void)
                 another_search = true;
                 break;
             }
-            if (hit(button_ok) && results.count) {
-                komi_result("search list open selected=%u", (unsigned) selected);
-                play_video(&results.videos[selected]);
-            }
+            if (hit(button_ok) && results.count) play_video(&results.videos[selected]);
             komi_progress("rutube-list");
             sceDisplayWaitVblankStart();
         }
