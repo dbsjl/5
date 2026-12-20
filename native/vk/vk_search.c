@@ -14,11 +14,11 @@ int rv_vk_search(Budget *budget,const char *query,const char *token,
  int ok=fetch_url(budget,url,512u*1024u,30000,response);
  /* Do not print or copy url: it contains the private user access token. */
  if(!ok||response->status_code<200||response->status_code>=300||!response->data){
-  if(error&&error_size)snprintf(error,error_size,"VK request failed (HTTP %ld): %.120s",response->status_code,response->error);
+  if(error&&error_size)snprintf(error,error_size,"Rutube request failed (HTTP %ld): %.120s",response->status_code,response->error);
   fetch_result_destroy(response);return 0;
  }
  ok=rv_vk_parse_search_json(response->data,response->length,out);
- if(!ok&&error&&error_size)snprintf(error,error_size,"VK returned invalid or oversized JSON");
+ if(!ok&&error&&error_size)snprintf(error,error_size,"Rutube вернул некорректный или слишком большой JSON");
  fetch_result_destroy(response);
  return ok;
 }
