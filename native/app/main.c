@@ -175,6 +175,8 @@ static void play_video(const RvVkVideo *video)
 {
     if (!video->mp4_url[0]) {
         message("У этого видео нет подходящего MP4-потока");
+        draw_notice("Нельзя воспроизвести", notice);
+        sceKernelDelayThread(1800000);
         return;
     }
     draw_notice("Открываем видео…", video->title);
@@ -184,6 +186,8 @@ static void play_video(const RvVkVideo *video)
         TILEFINCH_CREDENTIALS_OMIT, true, true);
     if (!accepted) {
         message("Плеер отклонил этот MP4-поток");
+        draw_notice("Не удалось открыть видео", notice);
+        sceKernelDelayThread(1800000);
         return;
     }
     PlayerOverlay overlay = { video->title };
