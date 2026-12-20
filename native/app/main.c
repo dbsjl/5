@@ -214,7 +214,7 @@ static void play_video(const RvVkVideo *video)
         return;
     }
     draw_notice("Открываем видео…", video->title);
-    bool accepted = psp_media_open_page_source(
+    bool accepted = psp_media_open_page_hls(
         &komi.media, stream_url, "https://rutube.ru/",
         ++generation, 1, TILEFINCH_REQUEST_MODE_NO_CORS,
         TILEFINCH_CREDENTIALS_OMIT, true, true);
