@@ -1,0 +1,42 @@
+diff --git a/vendor/tilefinch/include/tilefinch/media_hls.h b/vendor/tilefinch/include/tilefinch/media_hls.h
+--- a/vendor/tilefinch/include/tilefinch/media_hls.h
++++ b/vendor/tilefinch/include/tilefinch/media_hls.h
+@@ -11,7 +11,11 @@
+ #define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (64u * 1024u)
+ #define MEDIA_HLS_MAXIMUM_PLAYLIST_DOWNLOAD_BYTES (2u * 1024u * 1024u)
+ #define MEDIA_HLS_RETAINED_LIVE_SEGMENTS 12u
+-#define MEDIA_HLS_MAXIMUM_SEGMENTS 256u
++/* RuTube VOD playlists commonly contain more than 256 short segments.
++   The playlist byte cap remains 64 KiB and the parser still uses a fixed
++   bounded table, so this raises the count ceiling without unbounded growth. */
++#define MEDIA_HLS_MAXIMUM_SEGMENTS 1024u
+ #define MEDIA_HLS_MAXIMUM_SEGMENT_BYTES (2u * 1024u * 1024u)
+ #define MEDIA_HLS_TRANSPORT_CHUNK_BYTES (16u * 1024u)
+diff --git a/vendor/tilefinch/src/media_backend_psp_policy.h b/vendor/tilefinch/src/media_backend_psp_policy.h
+--- a/vendor/tilefinch/src/media_backend_psp_policy.h
++++ b/vendor/tilefinch/src/media_backend_psp_policy.h
+@@ -715,7 +715,7 @@
+ #define PSP_MEDIA_360P_FRAME_ROWS 368u
+ #define PSP_MEDIA_MPEG_DECODE_WIDTH 512u
+ #define PSP_MEDIA_AVC_PROFILE_BASELINE 0x42u
+ #define PSP_MEDIA_AVC_PROFILE_MAIN 0x4du
+-#define PSP_MEDIA_AVC_MAXIMUM_LEVEL 30u
++#define PSP_MEDIA_AVC_MAXIMUM_LEVEL 30u
+@@ -1918,9 +1918,16 @@
+     PspMediaDecoderPolicy *policy)
+ {
+-    if (policy == NULL || width == 0 || height == 0
+-        || level == 0 || level > PSP_MEDIA_AVC_MAXIMUM_LEVEL)
++    /* Level 3.1 is admitted only for Baseline streams at the PSP's narrow
++       240p geometry. Its declared level ceiling is higher than 3.0, but the
++       actual 432x240 picture rate remains below Level 3.0 macroblock limits.
++       Keep every larger picture and every Main-profile Level 3.1 stream
++       rejected: those require a different decoder program or wider surfaces. */
++    bool narrow_baseline_level31 =
++        profile == PSP_MEDIA_AVC_PROFILE_BASELINE && level == 31u
++        && width <= PSP_MEDIA_240P_MAX_WIDTH
++        && height <= PSP_MEDIA_240P_MAX_HEIGHT;
++    if (policy == NULL || width == 0 || height == 0
++        || level == 0
++        || (level > PSP_MEDIA_AVC_MAXIMUM_LEVEL && !narrow_baseline_level31))
+         return false;
