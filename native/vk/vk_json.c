@@ -20,3 +20,10 @@ int rv_vk_parse_search_json(const char*s,size_t n,RvVkSearchResult*out){
  for(int i=1;i<=count&&out->count<RV_VK_MAX_RESULTS;i++)if(tok[i].parent==items&&tok[i].type==OBJ){RvVkVideo*v=&out->videos[out->count++];int id=get(s,i,"id");if(id<0)id=get(s,i,"video_id");if(id>0&&tok[id].type==STR)decode(s,id,v->video_id,sizeof(v->video_id));else if(id>0)snprintf(v->video_id,sizeof(v->video_id),"%ld",num(s,id));decode(s,get(s,i,"title"),v->title,sizeof(v->title));v->duration=(unsigned)num(s,get(s,i,"duration"));if(!v->video_id[0])out->count--;}
  return 1;
 }
+
+int rv_vk_parse_play_options_json(const char*s,size_t n,char*out,size_t cap){
+ if(!s||!out||!cap||!n)return 0;out[0]=0;count=0;at=0;int root=value(s,n,0);skipws(s,n);if(root<0||at!=(int)n||tok[root].type!=OBJ)return 0;
+ int bal=get(s,root,"video_balancer");if(bal<0)return 0;
+ for(int i=1;i<count;i++)if(tok[i].parent==bal&&tok[i].type==STR){int v=i+1;if(v<count&&tok[v].type==STR){char candidate[RV_VK_URL_CAPACITY];decode(s,v,candidate,sizeof(candidate));if(strncmp(candidate,"https://",8)==0||strncmp(candidate,"http://",7)==0){size_t z=strlen(candidate);if(z<cap){memcpy(out,candidate,z+1);return 1;}}}}
+ return 0;
+}
