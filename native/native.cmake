@@ -9,7 +9,7 @@ if(NOT PSP OR NOT PSP_BROWSER_LIBCURL_TRANSPORT OR PSP_BROWSER_CURL_STUB)
 endif()
 
 set(KOMI_RUNTIME_SOURCES
-    "${KOMI_NATIVE_DIR}/common/komi_runtime.c"
+    "${RVIDEO_APP_DIR}/komi_runtime.c"
     "${KOMI_NATIVE_DIR}/common/psp_log_enabled.c"
     src/psp_media_buffering.c
     src/psp_media_open.c
