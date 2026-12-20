@@ -10,9 +10,9 @@
 #include "komi_runtime.h"
 #include "osk.h"
 #include "ui.h"
-#include "vk_job.h"
-#include "vk_token.h"
+#include "rutube.h"
 #include "tilefinch/request_context.h"
+#include "tilefinch/psp_media_session.h"
 
 PSP_MODULE_INFO("RVideo", PSP_MODULE_USER, 0, 1);
 PSP_MAIN_THREAD_PRIORITY(32);
@@ -28,8 +28,7 @@ PSP_HEAP_THRESHOLD_SIZE_KB(2048);
 #define FOOT 24
 
 static Budget ui_budget;
-static RvVkSearchResult results;
-static char vk_token[512];
+static RvRutubeSearchResult results;
 static char notice[192];
 static uint64_t generation;
 static uint32_t previous_buttons;
@@ -74,7 +73,7 @@ static void draw_notice(const char *line1, const char *line2)
     frame_begin();
     uint16_t *v = psp_display_back_buffer(&komi.display);
     if (v) {
-        draw_header("VK Видео");
+        draw_header("RuTube");
         int width = ui_text_width(line1 ? line1 : "", 16);
         if (width > W - 20) width = W - 20;
         ui_text(v, (W - width) / 2, H / 2 - 20, W - 10,
@@ -94,10 +93,9 @@ static void draw_list(size_t selected)
     frame_begin();
     uint16_t *v = psp_display_back_buffer(&komi.display);
     if (!v) return;
-    draw_header("Поиск VK Видео");
-    if (results.count == 0) {
+    draw_header("Поиск RuTube");
+    if (results.count == 0)
         ui_text(v, 20, H / 2 - 8, W - 10, "Ничего не найдено", 16, UI_TEXT);
-    }
     size_t first = selected > 3 ? selected - 3 : 0;
     for (size_t i = first; i < results.count && i < first + 6; i++) {
         int y = TOP + (int)(i - first) * ROW_H;
@@ -107,12 +105,7 @@ static void draw_list(size_t selected)
         snprintf(duration, sizeof(duration), "%u:%02u", sec / 60u, sec % 60u);
         ui_text(v, 10, y + 3, W - 58, results.videos[i].title, 16, UI_TEXT);
         ui_text(v, W - 54, y + 3, W - 6, duration, 12, UI_TEXT_MUTED);
-        char meta[64];
-        if (results.videos[i].mp4_url[0])
-            snprintf(meta, sizeof(meta), "MP4 %up", results.videos[i].height);
-        else
-            snprintf(meta, sizeof(meta), "Нет MP4 для PSP");
-        ui_text(v, 12, y + 20, W - 8, meta, 12, UI_TEXT_MUTED);
+        ui_text(v, 12, y + 20, W - 8, "HLS — поток RuTube", 12, UI_TEXT_MUTED);
     }
     ui_fill(v, 0, H - FOOT, W, FOOT, UI_BAR);
     ui_text(v, 8, H - FOOT + 5, W - 8,
@@ -123,28 +116,11 @@ static void draw_list(size_t selected)
 static bool load_search(const char *query)
 {
     char error[192] = {0};
-    RvVkSearchJob *job = rv_vk_search_begin(&komi.budget, query, vk_token,
-                                            error, sizeof(error));
-    if (!job) {
-        message(error[0] ? error : "Не удалось начать поиск");
-        return false;
-    }
     memset(&results, 0, sizeof(results));
-    RvVkStatus status = RV_VK_PENDING;
-    uint64_t started = komi_now_us();
-    while (status == RV_VK_PENDING) {
-        status = rv_vk_search_pump(job, &results, error, sizeof(error));
-        draw_notice("Ищем видео во VK…", "Подождите");
-        komi_progress("vk-search");
-        sceKernelDelayThread(10000);
-        if (komi_now_us() - started > 45000000u) {
-            snprintf(error, sizeof(error), "Поиск занял слишком много времени");
-            status = RV_VK_FAILED;
-        }
-    }
-    rv_vk_search_end(job);
-    if (status != RV_VK_DONE) {
-        message(error[0] ? error : "Ошибка поиска VK");
+    draw_notice("Ищем видео RuTube…", "Подождите");
+    komi_progress("rutube-search");
+    if (!rv_rutube_search(&komi.budget, query, &results, error, sizeof(error))) {
+        message(error[0] ? error : "Ошибка поиска RuTube");
         return false;
     }
     message("");
@@ -171,21 +147,27 @@ static void player_overlay(uint16_t *v, void *opaque)
     }
 }
 
-static void play_video(const RvVkVideo *video)
+static void play_video(const RvRutubeVideo *video)
 {
-    if (!video->mp4_url[0]) {
-        message("У этого видео нет подходящего MP4-потока");
-        draw_notice("Нельзя воспроизвести", notice);
-        sceKernelDelayThread(1800000);
+    char hls_url[RV_RUTUBE_URL_CAPACITY] = {0};
+    char error[192] = {0};
+    draw_notice("Получаем видеопоток…", video->title);
+    komi_progress("rutube-resolve");
+    if (!rv_rutube_resolve(&komi.budget, video->id, hls_url,
+                           sizeof(hls_url), error, sizeof(error))) {
+        message(error[0] ? error : "Не удалось получить HLS");
+        draw_notice("Видео недоступно", notice);
+        sceKernelDelayThread(2200000);
         return;
     }
     draw_notice("Открываем видео…", video->title);
-    bool accepted = psp_media_open_page_source(
-        &komi.media, video->mp4_url, "https://vk.com/",
+    bool accepted = psp_media_open_page_hls(
+        &komi.media, hls_url, "https://rutube.ru/",
         ++generation, 1, TILEFINCH_REQUEST_MODE_NO_CORS,
-        TILEFINCH_CREDENTIALS_OMIT, true, true);
+        TILEFINCH_CREDENTIALS_OMIT, NULL, true, true);
+    memset(hls_url, 0, sizeof(hls_url));
     if (!accepted) {
-        message("Плеер отклонил этот MP4-поток");
+        message("Плеер не принял HLS-поток");
         draw_notice("Не удалось открыть видео", notice);
         sceKernelDelayThread(1800000);
         return;
@@ -210,11 +192,8 @@ static void play_video(const RvVkVideo *video)
         }
         (void) psp_media_open_watchdog(&komi.media);
         komi_playback_frame(&playback, player_overlay, &overlay, true);
-        komi_progress(komi.media.ui.playing ? "vk-playing" : "vk-opening");
-        if (komi.media.ui.ended || komi.media.ui.failed) {
-            /* Keep the error/status visible until the user returns. */
-            sceKernelDelayThread(10000);
-        }
+        komi_progress(komi.media.ui.playing ? "rutube-playing" : "rutube-opening");
+        if (komi.media.ui.ended || komi.media.ui.failed) sceKernelDelayThread(10000);
         if (hit(PSP_CTRL_START)) break;
     }
     komi_playback_close(&playback);
@@ -225,14 +204,13 @@ static bool search_dialog(void)
 {
     for (;;) {
         char query[256] = "";
-        if (!osk_input("Поиск видео VK", "", query, sizeof(query)) || !query[0])
+        if (!osk_input("Поиск видео RuTube", "", query, sizeof(query)) || !query[0])
             return false;
         if (!load_search(query)) {
             draw_notice("Ошибка поиска", notice);
             sceKernelDelayThread(1800000);
             continue;
         }
-
         size_t selected = 0;
         previous_buttons = ~0u;
         bool another_search = false;
@@ -242,12 +220,9 @@ static bool search_dialog(void)
             if (hit(button_back)) return true;
             if (hit(PSP_CTRL_UP) && selected > 0) selected--;
             if (hit(PSP_CTRL_DOWN) && selected + 1 < results.count) selected++;
-            if (hit(PSP_CTRL_START)) {
-                another_search = true;
-                break;
-            }
+            if (hit(PSP_CTRL_START)) { another_search = true; break; }
             if (hit(button_ok) && results.count) play_video(&results.videos[selected]);
-            komi_progress("vk-list");
+            komi_progress("rutube-list");
             sceDisplayWaitVblankStart();
         }
         if (!another_search) return true;
@@ -270,14 +245,6 @@ int main(int argc, char **argv)
     char path[256];
     komi_sibling_path(path, sizeof(path), "fonts/TilefinchSans-Regular.ttf");
     (void) ui_init(&ui_budget, path);
-    komi_sibling_path(path, sizeof(path), "vk_token.txt");
-    if (!rv_vk_load_token_file(path, vk_token, sizeof(vk_token))) {
-        draw_notice("Не найден vk_token.txt", "Положите токен рядом с EBOOT.PBP");
-        sceKernelDelayThread(3500000);
-        komi_log_close("missing-token");
-        sceKernelExitGame();
-        return 0;
-    }
     draw_notice("Подключаемся к Wi-Fi…", NULL);
     if (!komi_services_init()) {
         draw_notice("Нет подключения к Wi-Fi", "Проверьте сохранённую сеть 2.4 ГГц");
@@ -288,7 +255,7 @@ int main(int argc, char **argv)
     }
     komi_set_watchdog_seconds(90);
     for (;;) {
-        draw_notice("RVideo — VK Видео", "O — поиск   START — выход");
+        draw_notice("RVideo — RuTube", "O — поиск   START — выход");
         input_update();
         if (hit(PSP_CTRL_START)) break;
         if (hit(button_ok) || hit(PSP_CTRL_TRIANGLE)) (void) search_dialog();
@@ -296,7 +263,6 @@ int main(int argc, char **argv)
         sceDisplayWaitVblankStart();
     }
     psp_media_close(&komi.media);
-    memset(vk_token, 0, sizeof(vk_token));
     komi_log_close("normal");
     sceKernelExitGame();
     return 0;
