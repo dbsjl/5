@@ -164,7 +164,7 @@ static void play_video(const RvRutubeVideo *video)
     bool accepted = psp_media_open_page_hls(
         &komi.media, hls_url, "https://rutube.ru/",
         ++generation, 1, TILEFINCH_REQUEST_MODE_NO_CORS,
-        TILEFINCH_CREDENTIALS_OMIT, NULL, true, true);
+        TILEFINCH_CREDENTIALS_OMIT, true, true);
     memset(hls_url, 0, sizeof(hls_url));
     if (!accepted) {
         message("Плеер не принял HLS-поток");
