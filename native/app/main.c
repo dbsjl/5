@@ -122,12 +122,17 @@ static void draw_list(size_t selected)
 static bool load_search(const char *query)
 {
     char error[192] = {0};
+    komi_progress("rutube-search-begin");
+    komi_result("search begin query-bytes=%u heap-used=%u heap-free=%u",
+                (unsigned) strlen(query), komi_heap_used(), komi_heap_free());
     RvVkSearchJob *job = rv_vk_search_begin(&komi.budget, query, NULL,
                                             error, sizeof(error));
     if (!job) {
+        komi_result("search begin FAILED error=%s", error[0] ? error : "unknown");
         message(error[0] ? error : "Не удалось начать поиск");
         return false;
     }
+    komi_result("search job created");
     memset(&results, 0, sizeof(results));
     RvVkStatus status = RV_VK_PENDING;
     uint64_t started = komi_now_us();
@@ -141,6 +146,9 @@ static bool load_search(const char *query)
             status = RV_VK_FAILED;
         }
     }
+    komi_result("search finished status=%d results=%u error=%s heap-used=%u heap-free=%u",
+                (int) status, (unsigned) results.count,
+                error[0] ? error : "none", komi_heap_used(), komi_heap_free());
     rv_vk_search_end(job);
     if (status != RV_VK_DONE) {
         message(error[0] ? error : "Ошибка поиска Rutube");
@@ -284,7 +292,9 @@ static bool search_dialog(void)
 int main(int argc, char **argv)
 {
     komi_log_open(argc > 0 ? argv[0] : NULL, "rvideo.txt");
+    komi_result("stage boot: platform init begin heap-used=%u", komi_heap_used());
     komi_platform_init(false);
+    komi_result("stage boot: platform init done heap-used=%u", komi_heap_used());
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_DIGITAL);
     int accept = 0;
@@ -298,7 +308,11 @@ int main(int argc, char **argv)
     komi_sibling_path(path, sizeof(path), "fonts/TilefinchSans-Regular.ttf");
     (void) ui_init(&ui_budget, path);
     draw_notice("Подключаемся к Wi-Fi…", NULL);
-    if (!komi_services_init()) {
+    komi_result("stage boot: services init begin");
+    bool services_ok = komi_services_init();
+    komi_result("stage boot: services init %s heap-used=%u heap-free=%u",
+                services_ok ? "done" : "failed", komi_heap_used(), komi_heap_free());
+    if (!services_ok) {
         draw_notice("Нет подключения к Wi-Fi", "Проверьте сохранённую сеть 2.4 ГГц");
         sceKernelDelayThread(3500000);
         komi_log_close("offline");
