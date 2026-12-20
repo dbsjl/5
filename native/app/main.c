@@ -180,6 +180,19 @@ static void play_video(const RvRutubeVideo *video)
         sceKernelDelayThread(2200000);
         return;
     }
+    /*
+     * Keep the resolved manifest URL out of the persistent log (RuTube URLs
+     * may contain short-lived signatures), but record its shape so failures
+     * can be separated into resolver and transport problems.
+     */
+    size_t hls_length = strlen(hls_url);
+    const char *path = strstr(hls_url, "://");
+    path = path ? strchr(path + 3, '/') : NULL;
+    size_t path_length = path ? strcspn(path, "?#") : 0;
+    komi_result("rutube resolve completed url-length=%u path-length=%u https=%d m3u8=%d",
+                (unsigned) hls_length, (unsigned) path_length,
+                strncmp(hls_url, "https://", 8) == 0 ? 1 : 0,
+                strstr(hls_url, ".m3u8") != NULL ? 1 : 0);
     draw_notice("Открываем видео…", video->title);
     char document_url[96];
     snprintf(document_url, sizeof(document_url), "https://rutube.ru/video/%s/", video->id);
@@ -220,7 +233,8 @@ static void play_video(const RvRutubeVideo *video)
             komi_result("playback stopped ended=%d failed=%d",
                         komi.media.ui.ended ? 1 : 0,
                         komi.media.ui.failed ? 1 : 0);
-            sceKernelDelayThread(10000);
+            /* A terminal media state cannot recover in this open session. */
+            break;
         }
         if (hit(PSP_CTRL_START)) break;
     }
