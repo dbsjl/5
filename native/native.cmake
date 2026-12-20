@@ -87,7 +87,7 @@ function(rvideo_program name title)
     create_pbp_file(TARGET ${name}-elf TITLE "${title}" OUTPUT_DIR "${out}")
 endfunction()
 
-rvideo_program(rvideo "RVideo — VK Видео"
+rvideo_program(rvideo "RVideo — Rutube"
     SOURCES
         "${RVIDEO_APP_DIR}/main.c"
         "${RVIDEO_APP_DIR}/psp_timespec_get.c"
