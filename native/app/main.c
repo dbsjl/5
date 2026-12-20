@@ -11,6 +11,7 @@
 #include "osk.h"
 #include "ui.h"
 #include "vk_job.h"
+#include "vk_search.h"
 #include "tilefinch/request_context.h"
 
 PSP_MODULE_INFO("RVideo", PSP_MODULE_USER, 0, 1);
@@ -106,10 +107,7 @@ static void draw_list(size_t selected)
         ui_text(v, 10, y + 3, W - 58, results.videos[i].title, 16, UI_TEXT);
         ui_text(v, W - 54, y + 3, W - 6, duration, 12, UI_TEXT_MUTED);
         char meta[64];
-        if (results.videos[i].mp4_url[0])
-            snprintf(meta, sizeof(meta), "MP4 %up", results.videos[i].height);
-        else
-            snprintf(meta, sizeof(meta), "Нет MP4 для PSP");
+        snprintf(meta, sizeof(meta), "Rutube");
         ui_text(v, 12, y + 20, W - 8, meta, 12, UI_TEXT_MUTED);
     }
     ui_fill(v, 0, H - FOOT, W, FOOT, UI_BAR);
@@ -171,15 +169,19 @@ static void player_overlay(uint16_t *v, void *opaque)
 
 static void play_video(const RvVkVideo *video)
 {
-    if (!video->mp4_url[0]) {
-        message("Поиск Rutube готов; поток ещё не подключён");
-        draw_notice("Нельзя воспроизвести", notice);
+    char stream_url[RV_VK_URL_CAPACITY] = {0};
+    char error[160] = {0};
+    draw_notice("Получаем поток Rutube…", video->title);
+    if (!rv_vk_get_stream(&komi.budget, video->video_id, stream_url,
+                          sizeof(stream_url), error, sizeof(error))) {
+        message(error[0] ? error : "Не удалось получить поток Rutube");
+        draw_notice("Видео недоступно", notice);
         sceKernelDelayThread(1800000);
         return;
     }
     draw_notice("Открываем видео…", video->title);
     bool accepted = psp_media_open_page_source(
-        &komi.media, video->mp4_url, "https://rutube.ru/",
+        &komi.media, stream_url, "https://rutube.ru/",
         ++generation, 1, TILEFINCH_REQUEST_MODE_NO_CORS,
         TILEFINCH_CREDENTIALS_OMIT, true, true);
     if (!accepted) {
