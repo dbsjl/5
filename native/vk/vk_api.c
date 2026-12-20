@@ -16,3 +16,11 @@ int rv_vk_build_search_url(const char *query,const char *unused,char *url,size_t
  if(!append_encoded(url,cap,&used,(const unsigned char*)query))return 0;
  if(used+sizeof(suffix)>cap)return 0;memcpy(url+used,suffix,sizeof(suffix));return 1;
 }
+
+int rv_vk_build_options_url(const char *id,char *url,size_t cap){
+ static const char prefix[]="https://rutube.ru/api/play/options/";
+ if(!id||!id[0]||!url||cap<sizeof(prefix))return 0;
+ size_t n=strlen(id);if(n>40||sizeof(prefix)+n>cap)return 0;
+ for(size_t i=0;i<n;i++){char c=id[i];if(!((c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F')||c=='-'))return 0;}
+ memcpy(url,prefix,sizeof(prefix)-1);memcpy(url+sizeof(prefix)-1,id,n+1);return 1;
+}
