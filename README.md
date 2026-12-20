@@ -25,7 +25,7 @@
 2. Выполнить upstream bootstrap в `vendor/komi-tube` по его README.
 3. Из корня этого репозитория запустить `sh scripts/build_rvideo.sh`.
 
-Ожидаемый выход: `vendor/komi-tube/build-preset-psp/rvideo/`, включая `EBOOT.PBP`. Сборка не была запущена в текущей среде, поэтому готового проверенного EBOOT здесь пока нет.
+Ожидаемый выход: `vendor/komi-tube/build-preset-psp/rvideo/`, включая `EBOOT.PBP`. Портируемые host-тесты URL builder и JSON parser прошли в GitHub Actions. PSPDEV-сборка не была запущена в текущей среде, поэтому готового проверенного EBOOT здесь пока нет.
 
 ## Токен VK
 
