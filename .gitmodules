@@ -1,0 +1,3 @@
+[submodule "vendor/komi-tube"]
+	path = vendor/komi-tube
+	url = https://github.com/kouminiku-9900/komi-tube.git
