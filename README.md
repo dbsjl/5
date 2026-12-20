@@ -6,14 +6,15 @@
 
 - `native/vk/vk_api.c` — формирование запроса VK `video.search` с UTF-8 percent-encoding.
 - `native/vk/vk_json.c` — ограниченный разбор JSON результатов, названий, длительности и полей MP4.
-- `native/vk/vk_search.c` — прототип прямого HTTPS-запроса через Tilefinch transport.
+- `native/vk/vk_search.c` — синхронный прототип HTTPS-запроса.
+- `native/vk/vk_job.c` — cooperative scheduler job для UI: begin/pump/end.
 - `native/vk/vk_token.c` — чтение токена из локального файла; токен не хранится в Git.
 - `native/vk/test_*.c` — host regression tests; workflow находится в `.github/workflows/vk-provider.yml`.
 - `vendor/komi-tube` — закреплённый submodule с нативной PSP-сетевой и медиаплеерной основой.
 
 ## Текущее состояние — честно
 
-Это **ещё не готовое приложение**. VK-провайдер пока не подключён к экрану результатов и жизненному циклу плеера. Текущий `rv_vk_search` синхронный; его нельзя напрямую вызывать из интерактивного UI, пока он не будет переделан в cooperative/pumpable job. Нет готового ввода токена на PSP, готового `EBOOT.PBP` и теста на PSP-3004.
+Это **ещё не готовое приложение**. VK-провайдер пока не подключён к экрану результатов и жизненному циклу плеера. `rv_vk_search` — синхронный прототип; для UI добавлен `rv_vk_search_begin` / `rv_vk_search_pump` / `rv_vk_search_end`, но этот job ещё не подключён к экрану приложения. Нет готового ввода токена на PSP, готового `EBOOT.PBP` и теста на PSP-3004.
 
 Подробности: [native/vk/INTEGRATION.md](native/vk/INTEGRATION.md).
 
