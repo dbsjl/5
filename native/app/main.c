@@ -223,26 +223,34 @@ static void play_video(const RvVkVideo *video)
 
 static bool search_dialog(void)
 {
-    char query[256] = "";
-    if (!osk_input("Поиск видео VK", "", query, sizeof(query)) || !query[0])
-        return false;
-    if (!load_search(query)) {
-        draw_notice("Ошибка поиска", notice);
-        sceKernelDelayThread(1800000);
-        return false;
-    }
-    size_t selected = 0;
-    previous_buttons = ~0u;
     for (;;) {
-        draw_list(selected);
-        input_update();
-        if (hit(button_back)) return true;
-        if (hit(PSP_CTRL_UP) && selected > 0) selected--;
-        if (hit(PSP_CTRL_DOWN) && selected + 1 < results.count) selected++;
-        if (hit(PSP_CTRL_START)) return search_dialog();
-        if (hit(button_ok) && results.count) play_video(&results.videos[selected]);
-        komi_progress("vk-list");
-        sceDisplayWaitVblankStart();
+        char query[256] = "";
+        if (!osk_input("Поиск видео VK", "", query, sizeof(query)) || !query[0])
+            return false;
+        if (!load_search(query)) {
+            draw_notice("Ошибка поиска", notice);
+            sceKernelDelayThread(1800000);
+            continue;
+        }
+
+        size_t selected = 0;
+        previous_buttons = ~0u;
+        bool another_search = false;
+        for (;;) {
+            draw_list(selected);
+            input_update();
+            if (hit(button_back)) return true;
+            if (hit(PSP_CTRL_UP) && selected > 0) selected--;
+            if (hit(PSP_CTRL_DOWN) && selected + 1 < results.count) selected++;
+            if (hit(PSP_CTRL_START)) {
+                another_search = true;
+                break;
+            }
+            if (hit(button_ok) && results.count) play_video(&results.videos[selected]);
+            komi_progress("vk-list");
+            sceDisplayWaitVblankStart();
+        }
+        if (!another_search) return true;
     }
 }
 
