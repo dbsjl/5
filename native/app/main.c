@@ -14,6 +14,7 @@
 #include "tilefinch/request_context.h"
 #include "tilefinch/psp_media_session.h"
 #include "tilefinch/fetch.h"
+#include "tilefinch/psp_media_hls.h"
 
 PSP_MODULE_INFO("RVideo", PSP_MODULE_USER, 0, 1);
 PSP_MAIN_THREAD_PRIORITY(32);
@@ -37,6 +38,39 @@ static uint32_t pressed_buttons;
 static uint32_t button_ok = PSP_CTRL_CIRCLE;
 static uint32_t button_back = PSP_CTRL_CROSS;
 static bool media_transport_ready;
+static uint64_t media_report_at_us;
+
+static void report_media_progress(void)
+{
+    uint64_t now_us = sceKernelGetSystemTimeWide();
+    if (media_report_at_us != 0 && now_us - media_report_at_us < UINT64_C(2000000))
+        return;
+    media_report_at_us = now_us;
+
+    MediaHlsStats hls = {0};
+    MediaBackendStats backend = {0};
+    bool have_hls = psp_media_hls_stats(komi.media.hls, &hls);
+    bool have_backend = psp_media_backend_stats_snapshot(&komi.media, &backend);
+    komi_result(
+        "rutube playback tick t=%llu state=%d buffering=%d "
+        "hls=%d seg=%zu/%zu bytes=%zu queue=%zu/%zu active=%u "
+        "buffered-us=%llu hls-failed=%d "
+        "backend=%d submitted-v=%zu submitted-a=%zu decoded-v=%zu "
+        "decoded-a=%llu refused-v=%zu presented-us=%llu native=0x%08X",
+        (unsigned long long) komi.media.ui.current_time_us,
+        (int) komi.media.machine.state,
+        komi.media.ui.buffering ? 1 : 0,
+        have_hls ? 1 : 0, hls.segments_completed, hls.segments_started,
+        hls.bytes_received, hls.queued_samples, hls.queued_bytes,
+        hls.active_requests, (unsigned long long) hls.buffered_until_us,
+        psp_media_hls_failed(komi.media.hls) ? 1 : 0,
+        have_backend ? 1 : 0, backend.submitted_video_packets,
+        backend.submitted_audio_packets, backend.decoded_video_frames,
+        (unsigned long long) backend.decoded_audio_samples,
+        backend.refused_video_packets,
+        (unsigned long long) backend.presented_video_us,
+        (unsigned) backend.last_native_error);
+}
 
 static void input_update(void)
 {
@@ -228,6 +262,7 @@ static void play_video(const RvRutubeVideo *video)
         }
         (void) psp_media_open_watchdog(&komi.media);
         komi_playback_frame(&playback, player_overlay, &overlay, true);
+        report_media_progress();
         komi_progress(komi.media.ui.playing ? "rutube-playing" : "rutube-opening");
         if (komi.media.ui.ended || komi.media.ui.failed) {
             komi_result("playback stopped ended=%d failed=%d",
