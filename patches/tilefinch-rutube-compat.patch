@@ -1,13 +1,14 @@
 diff --git a/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h b/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
 --- a/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
 +++ b/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
-@@ -11,6 +11,9 @@
- #define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (64u * 1024u)
+@@ -11,6 +11,10 @@
+-#define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (64u * 1024u)
++#define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (256u * 1024u)
  #define MEDIA_HLS_MAXIMUM_PLAYLIST_DOWNLOAD_BYTES (2u * 1024u * 1024u)
  #define MEDIA_HLS_RETAINED_LIVE_SEGMENTS 12u
 -#define MEDIA_HLS_MAXIMUM_SEGMENTS 256u
 +/* RuTube VOD playlists commonly contain more than 256 short segments.
-+   The playlist byte cap remains 64 KiB and the parser still uses a fixed
++   The playlist byte cap is 256 KiB and the parser still uses a fixed
 +   bounded table, so this raises the count ceiling without unbounded growth. */
 +#define MEDIA_HLS_MAXIMUM_SEGMENTS 1024u
  #define MEDIA_HLS_MAXIMUM_SEGMENT_BYTES (2u * 1024u * 1024u)
