@@ -171,7 +171,16 @@ static void player_overlay(uint16_t *v, void *opaque)
     /* Minimal player HUD: the timeline is proportional to media time. */
     ui_shade(v, 0, H - 36, W, 36);
     ui_text(v, 8, H - 32, W - 8,
-            "КРУГ — пауза   ←/→ — 10 сек   КРЕСТ — назад", 12, UI_TEXT);
+            button_ok == PSP_CTRL_CROSS
+                ? "КРЕСТ — пауза   ←/→ — 10 сек   КРУГ — назад"
+                : "КРУГ — пауза   ←/→ — 10 сек   КРЕСТ — назад", 12, UI_TEXT);
+    unsigned current_sec = (unsigned) (ui->current_time_us / 1000000u);
+    unsigned total_sec = (unsigned) (ui->duration_us / 1000000u);
+    char clock[32];
+    snprintf(clock, sizeof(clock), "%u:%02u / %u:%02u",
+             current_sec / 60u, current_sec % 60u,
+             total_sec / 60u, total_sec % 60u);
+    ui_text(v, W - 112, H - 48, W - 8, clock, 10, UI_TEXT);
     int left = 12, width = W - 24, y = H - 10;
     ui_fill(v, left, y, width, 4, UI_RGB(105, 105, 105));
     if (ui->duration_us > 0) {
