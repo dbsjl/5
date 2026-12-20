@@ -39,6 +39,7 @@ static uint32_t button_ok = PSP_CTRL_CIRCLE;
 static uint32_t button_back = PSP_CTRL_CROSS;
 static bool media_transport_ready;
 static uint64_t media_report_at_us;
+static uint32_t playback_frame_sequence;
 
 static void report_media_progress(void)
 {
@@ -262,6 +263,16 @@ static void play_video(const RvRutubeVideo *video)
         }
         (void) psp_media_open_watchdog(&komi.media);
         uint64_t frame_started_us = sceKernelGetSystemTimeWide();
+        uint32_t frame_sequence = ++playback_frame_sequence;
+        /* Leave a durable breadcrumb before entering the native media pump.
+           If a PSP firmware/GE/codec call wedges inside komi_playback_frame,
+           the last completed-frame log alone cannot identify that boundary. */
+        if (frame_sequence == 1 || frame_sequence % 15u == 0u) {
+            komi_result("rutube playback frame enter seq=%u state=%d playing=%d buffering=%d",
+                        frame_sequence, (int) komi.media.machine.state,
+                        komi.media.ui.playing ? 1 : 0,
+                        komi.media.ui.buffering ? 1 : 0);
+        }
         komi_playback_frame(&playback, player_overlay, &overlay, true);
         uint64_t frame_elapsed_us = sceKernelGetSystemTimeWide() - frame_started_us;
         if (frame_elapsed_us >= UINT64_C(100000)) {
