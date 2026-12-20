@@ -1,0 +1,19 @@
+#include "vk_json.h"
+#include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
+typedef struct { int type,parent; size_t start,end; } Tok;
+enum { OBJ=1, ARR, STR, PRIM };
+static Tok tok[768]; static int count, at;
+static void skipws(const char*s,size_t n){while(at<(int)n&&isspace((unsigned char)s[at]))at++;}
+static int value(const char*s,size_t n,int parent);
+static int string(const char*s,size_t n,int parent){int k=++count;if(k>=768)return -1;tok[k]=(Tok){STR,parent,(size_t)++at,0};while(at<(int)n){char ch=s[at++];if(ch=='"'){tok[k].end=(size_t)at-1;return k;}if(ch=='\\'){if(at>=(int)n)return -1;if(s[at]=='u'){if(at+4>=(int)n)return -1;at+=5;}else at++;}}return -1;}
+static int value(const char*s,size_t n,int p){skipws(s,n);if(at>=(int)n)return -1;if(s[at]=='"')return string(s,n,p);int k=++count;if(k>=768)return -1;
+ if(s[at]=='{'||s[at]=='['){char close=s[at]=='{'?'}':']';tok[k]=(Tok){s[at]=='{'?OBJ:ARR,p,(size_t)at++,0};skipws(s,n);while(at<(int)n&&s[at]!=close){if(tok[k].type==OBJ){if(s[at]!='"'||string(s,n,k)<0)return -1;skipws(s,n);if(at>=(int)n||s[at++]!=':')return -1;}if(value(s,n,k)<0)return -1;skipws(s,n);if(at<(int)n&&s[at]==','){at++;skipws(s,n);continue;}break;}if(at>=(int)n||s[at++]!=close)return -1;tok[k].end=(size_t)at;return k;}
+ tok[k]=(Tok){PRIM,p,(size_t)at,0};while(at<(int)n&&s[at]!=','&&s[at]!=']'&&s[at]!='}'&&!isspace((unsigned char)s[at]))at++;tok[k].end=(size_t)at;return tok[k].end>tok[k].start?k:-1;}
+static int keyeq(const char*s,int k,const char*v){return k>0&&tok[k].type==STR&&strlen(v)==tok[k].end-tok[k].start&&!memcmp(s+tok[k].start,v,tok[k].end-tok[k].start);}
+static int get(const char*s,int obj,const char*name){if(obj<1||tok[obj].type!=OBJ)return -1;for(int i=1;i<count;i++)if(tok[i].parent==obj&&keyeq(s,i,name))return i+1;return -1;}
+static long num(const char*s,int k){return k>0?strtol(s+tok[k].start,0,10):0;}
+static void utf8(char*out,size_t cap,size_t*w,unsigned cp){if(cp<0x80){if(*w+1<cap)out[(*w)++]=(char)cp;}else if(cp<0x800){if(*w+2<cap){out[(*w)++]=(char)(0xc0|(cp>>6));out[(*w)++]=(char)(0x80|(cp&63));}}else if(cp<0x10000){if(*w+3<cap){out[(*w)++]=(char)(0xe0|(cp>>12));out[(*w)++]=(char)(0x80|((cp>>6)&63));out[(*w)++]=(char)(0x80|(cp&63));}}}
+static void decode(const char*s,int k,char*out,size_t cap){size_t w=0;if(!cap)return;out[0]=0;if(k<1||tok[k].type!=STR)return;for(size_t p=tok[k].start;p<tok[k].end&&w+1<cap;p++){unsigned char ch=s[p];if(ch=='\\'&&p+1<tok[k].end){ch=s[++p];if(ch=='u'&&p+4<tok[k].end){unsigned cp=0;for(int z=0;z<4;z++){unsigned char q=s[++p];cp=(cp<<4)|(q>='0'&&q<='9'?q-'0':q>='a'&&q<='f'?q-'a'+10:q>='A'&&q<='F'?q-'A'+10:0);}utf8(out,cap,&w,cp);continue;}if(ch=='n'||ch=='r'||ch=='t')ch=' ';}out[w++]=(char)ch;}out[w]=0;}
+int rv_vk_parse_search_json(const char*s,size_t n,RvVkSearchResult*out){if(!s||!out||!n)return 0;memset(out,0,sizeof(*out));count=0;at=0;int root=value(s,n,0);skipws(s,n);if(root<0||at!=(int)n||tok[root].type!=OBJ)return 0;int e=get(s,root,"error");if(e>0){out->api_error_code=num(s,get(s,e,"error_code"));decode(s,get(s,e,"error_msg"),out->api_error,sizeof(out->api_error));return 1;}int response=get(s,root,"response"),items=get(s,response,"items");if(items<0||tok[items].type!=ARR)return 0;for(int i=1;i<=count&&out->count<RV_VK_MAX_RESULTS;i++)if(tok[i].parent==items&&tok[i].type==OBJ){RvVkVideo*v=&out->videos[out->count++];v->owner_id=num(s,get(s,i,"owner_id"));v->video_id=num(s,get(s,i,"id"));v->duration=(unsigned)num(s,get(s,i,"duration"));decode(s,get(s,i,"title"),v->title,sizeof(v->title));int f=get(s,i,"files");static const char*names[]={"mp4_240","mp4_360","mp4_480","mp4_720"};static const unsigned heights[]={240,360,480,720};if(f>0)for(int q=0;q<4;q++){int u=get(s,f,names[q]);if(u>0&&tok[u].type==STR){char candidate[RV_VK_URL_CAPACITY];decode(s,u,candidate,sizeof(candidate));if(candidate[0]){strcpy(v->mp4_url,candidate);v->height=heights[q];}}}}return 1;}
