@@ -19,8 +19,10 @@ int rv_vk_build_search_url(const char *query,const char *unused,char *url,size_t
 
 int rv_vk_build_options_url(const char *id,char *url,size_t cap){
  static const char prefix[]="https://rutube.ru/api/play/options/";
- if(!id||!id[0]||!url||cap<sizeof(prefix))return 0;
- size_t n=strlen(id);if(n>40||sizeof(prefix)+n>cap)return 0;
- for(size_t i=0;i<n;i++){char c=id[i];if(!((c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F')||c=='-'))return 0;}
- memcpy(url,prefix,sizeof(prefix)-1);memcpy(url+sizeof(prefix)-1,id,n+1);return 1;
+ static const char suffix[]="/?format=json&no_404=true&referer=https%3A%2F%2Frutube.ru&pver=v2";
+ if(!id||!id[0]||!url||cap<sizeof(prefix)+sizeof(suffix))return 0;
+ size_t n=strlen(id);if(n>40||sizeof(prefix)+n+sizeof(suffix)-1>cap)return 0;
+ for(size_t i=0;i<n;i++){char c=id[i];if(!((c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')||c=='-'))return 0;}
+ memcpy(url,prefix,sizeof(prefix)-1);memcpy(url+sizeof(prefix)-1,id,n);
+ memcpy(url+sizeof(prefix)-1+n,suffix,sizeof(suffix));return 1;
 }
