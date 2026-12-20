@@ -4,7 +4,8 @@
 
 - `vk_api.c`: bounded VK `video.search` URL builder, with percent encoding for UTF-8 query and token.
 - `vk_json.c`: bounded JSON tokenizer/parser for `response.items`, title, owner/video IDs, duration and progressive MP4 variants (`mp4_240` through `mp4_720`).
-- `vk_search.c`: direct HTTPS request using Tilefinch `fetch_url`, then JSON parse. It does not route through a PC or a web server.
+- `vk_search.c`: synchronous direct HTTPS request prototype using Tilefinch `fetch_url`.
+- `vk_job.c`: cooperative scheduler-based search job (`begin` / `pump` / `end`) intended for the PSP UI. It does not route through a PC or a web server.
 - `vk_token.c`: reads a token from a local file; token files are ignored by Git.
 - Host-side regression tests and a GitHub Actions workflow for URL and JSON parsing.
 
@@ -20,7 +21,7 @@ This is not yet a working PSP application. The current provider files are not wi
 
 ## VK API behavior
 
-The provider calls `video.search` with the user's token. A token is not included in the repository. The parser chooses the highest advertised progressive MP4 variant up to 720p, but a result without an MP4 remains a search result with an empty media URL. The player must show an explicit unsupported/unavailable message instead of trying an empty or guessed URL.
+The provider calls `video.search` with the user's token. A token is not included in the repository. The parser conservatively chooses the highest advertised progressive MP4 variant up to 360p, which is a safer starting point for PSP hardware. A result without a 240p/360p MP4 remains a search result with an empty media URL. The player must show an explicit unsupported/unavailable message instead of trying an empty or guessed URL.
 
 ## Local token file (development convention)
 
