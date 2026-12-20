@@ -55,6 +55,7 @@ static int member(const char*s,int obj,const char*name){
  for(int i=1;i<token_count;i++)if(tokens[i].parent==obj&&key_is(s,i,name))return i+1;
  return -1;
 }
+static void decode(const char*s,int k,char*out,size_t cap);
 static int contains_m3u8(const char *s){
  if(!s)return 0;
  for(;*s;s++)if((s[0]=='.')&&(s[1]=='m'||s[1]=='M')&&(s[2]=='3')&&(s[3]=='u'||s[3]=='U')&&(s[4]=='8'))return 1;
