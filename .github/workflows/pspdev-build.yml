@@ -18,6 +18,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Enable PSP 360p H.264 playback
+        run: sh scripts/enable_psp_360p.sh
       - name: Fetch verified PSP transport sources
         run: sh vendor/komi-tube/vendor/tilefinch/scripts/fetch-psp-transport-deps.sh
       - name: Cross-compile RVideo
