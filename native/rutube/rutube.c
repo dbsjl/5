@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define JSON_TOKENS 2048
+#define JSON_TOKENS 8192
 #define API_LIMIT (1024u * 1024u)
 #define JSON_MAX_DEPTH 32
 typedef struct { int type, parent; size_t start, end; } JsonTok;
@@ -83,7 +83,7 @@ static int encode_query(const char*src,char*out,size_t cap){
 }
 static int request_json(Budget*b,const char*url,FetchResult*r,char*err,size_t cap){
  FetchRequest req={.accept="application/json, text/plain, */*",
-  .referer="https://rutube.ru/",.user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+  .referer="https://rutube.ru/video/",.user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
   .credentials=FETCH_CREDENTIALS_OMIT,.connect_timeout_ms=5000};
  if(!fetch_request_cancelable(b,url,&req,API_LIMIT,30000,NULL,NULL,r)
     ||r->status_code<200||r->status_code>=300||!r->data){
@@ -112,10 +112,10 @@ int rv_rutube_search(Budget*b,const char*q,RvRutubeSearchResult*out,char*err,siz
 int rv_rutube_resolve(Budget*b,const char*id,char*out,size_t outcap,char*err,size_t cap){
  if(err&&cap)err[0]=0;if(!b||!id||strlen(id)!=32||!out||outcap==0)return 0;
  for(size_t i=0;i<32;i++)if(!isxdigit((unsigned char)id[i]))return 0;
- char url[256];snprintf(url,sizeof(url),"https://rutube.ru/api/play/options/%s/?format=json&no_404=true",id);
+ char url[256];snprintf(url,sizeof(url),"https://rutube.ru/api/play/options/%s/?format=json&no_404=true&referer=&sqr4374_compat=1&pver=v2",id);
  FetchResult*r=fetch_result_create(b);if(!r){if(err&&cap)snprintf(err,cap,"Недостаточно памяти");return 0;}
  int ok=request_json(b,url,r,err,cap);if(ok){
-  int root;if(!parse_root(r->data,r->length,&root)){ok=0;if(err&&cap)snprintf(err,cap,"Неверный ответ параметров видео");}
+  int root;if(!parse_root(r->data,r->length,&root)){ok=0;if(err&&cap){size_t preview_len=r->length<72?r->length:72;char preview[73];memcpy(preview,r->data,preview_len);preview[preview_len]=0;for(size_t z=0;z<preview_len;z++)if((unsigned char)preview[z]<32)preview[z]=' ';snprintf(err,cap,"Ответ RuTube не JSON (HTTP %ld): %.72s",r->status_code,preview);}}
   else{int balancer=member(r->data,root,"video_balancer");int u=member(r->data,balancer,"m3u8");
    decode(r->data,u,out,outcap);
    if(!out[0]||strncmp(out,"https://",8)!=0){ok=0;if(err&&cap)snprintf(err,cap,"RuTube не выдал совместимый HLS-поток");}
