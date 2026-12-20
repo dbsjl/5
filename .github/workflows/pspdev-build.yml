@@ -13,7 +13,7 @@ jobs:
       image: pspdev/pspdev:latest
     steps:
       - name: Install Python
-        run: apk add --no-cache python3 curl
+        run: apk add --no-cache python3 curl patch
       - name: Checkout with pinned submodules
         uses: actions/checkout@v4
         with:
