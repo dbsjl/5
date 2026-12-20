@@ -1,7 +1,7 @@
-diff --git a/vendor/tilefinch/include/tilefinch/media_hls.h b/vendor/tilefinch/include/tilefinch/media_hls.h
---- a/vendor/tilefinch/include/tilefinch/media_hls.h
-+++ b/vendor/tilefinch/include/tilefinch/media_hls.h
-@@ -11,7 +11,10 @@
+diff --git a/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h b/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
+--- a/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
++++ b/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
+@@ -11,6 +11,9 @@
  #define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (64u * 1024u)
  #define MEDIA_HLS_MAXIMUM_PLAYLIST_DOWNLOAD_BYTES (2u * 1024u * 1024u)
  #define MEDIA_HLS_RETAINED_LIVE_SEGMENTS 12u
@@ -12,10 +12,10 @@ diff --git a/vendor/tilefinch/include/tilefinch/media_hls.h b/vendor/tilefinch/i
 +#define MEDIA_HLS_MAXIMUM_SEGMENTS 1024u
  #define MEDIA_HLS_MAXIMUM_SEGMENT_BYTES (2u * 1024u * 1024u)
  #define MEDIA_HLS_TRANSPORT_CHUNK_BYTES (16u * 1024u)
-diff --git a/vendor/tilefinch/src/media_backend_psp_policy.h b/vendor/tilefinch/src/media_backend_psp_policy.h
---- a/vendor/tilefinch/src/media_backend_psp_policy.h
-+++ b/vendor/tilefinch/src/media_backend_psp_policy.h
-@@ -1913,5 +1913,13 @@
+diff --git a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h b/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h
+--- a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h
++++ b/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h
+@@ -1913,5 +1913,14 @@
      PspMediaDecoderPolicy *policy)
  {
 -    if (policy == NULL || width == 0 || height == 0
