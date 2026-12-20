@@ -1,5 +1,5 @@
 # RVideo PSP native targets. Reuses the pinned Tilefinch runtime and
-# replaces the upstream YouTube UI with the Russian VK Video client.
+# replaces the upstream YouTube UI with the Russian RuTube client.
 set(KOMI_NATIVE_DIR "${CMAKE_CURRENT_LIST_DIR}/../vendor/komi-tube/native")
 set(RVIDEO_APP_DIR "${CMAKE_CURRENT_LIST_DIR}/app")
 set(RVIDEO_RUTUBE_DIR "${CMAKE_CURRENT_LIST_DIR}/rutube")
