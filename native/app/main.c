@@ -181,7 +181,7 @@ static void play_video(const RvVkVideo *video)
     }
     draw_notice("Открываем видео…", video->title);
     bool accepted = psp_media_open_page_source(
-        &komi.media, video->mp4_url, "https://vk.com/",
+        &komi.media, video->mp4_url, "https://vk.ru/",
         ++generation, 1, TILEFINCH_REQUEST_MODE_NO_CORS,
         TILEFINCH_CREDENTIALS_OMIT, true, true);
     if (!accepted) {
