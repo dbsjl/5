@@ -197,7 +197,7 @@ static bool cyrillic_rows(unsigned cp, unsigned char rows[7])
         {14,17,17,31,17,17,17}, {30,17,17,30,17,17,30},
         {30,17,17,30,17,17,30}, {31,16,16,16,16,16,16},
         {14,10,10,10,10,31,17}, {31,16,16,30,16,16,31},
-        {10,0,31,16,30,16,31}, {21,21,14,4,14,21,21},
+        {21,21,14,4,14,21,21},
         {14,17,1,6,1,17,14}, {17,19,21,25,17,17,17},
         {10,4,31,17,17,17,17}, {17,18,20,24,20,18,17},
         {7,9,9,9,17,17,17}, {17,27,21,21,17,17,17},
@@ -213,11 +213,12 @@ static bool cyrillic_rows(unsigned cp, unsigned char rows[7])
         {10,0,14,17,17,17,14}
     };
     if (cp >= 0x430u && cp <= 0x44fu) cp -= 0x20u;
-    if (cp == 0x451u) cp = 0x401u;
+    bool yo = cp == 0x401u || cp == 0x451u;
+    if (yo) cp = 0x415u;
     if (cp < 0x410u || cp > 0x42fu) return false;
     unsigned index = cp - 0x410u;
     memcpy(rows, glyphs[index], 7);
-    if (cp == 0x401u) { rows[0] = 10; rows[1] = 0; rows[2] = 31; }
+    if (yo) { rows[0] = 10; rows[1] = 0; }
     if (cp == 0x419u) { rows[0] = 10; rows[1] = 4; }
     return true;
 }
@@ -226,6 +227,7 @@ static int cyrillic_advance(unsigned cp, int pixel_height)
 {
     unsigned char rows[7];
     if (!cyrillic_rows(cp, rows)) return 0;
+    if (face_loaded && font_face_has_codepoint(&face, cp)) return 0;
     int scale = pixel_height / 8;
     if (scale < 1) scale = 1;
     return 6 * scale;
