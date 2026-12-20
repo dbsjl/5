@@ -42,7 +42,10 @@ static void playback_log(const char *event,const char *video_id,const char *url,
 int rv_vk_get_stream(Budget *budget,const char *video_id,char *stream_url,size_t stream_size,char *error,size_t error_size){
  if(error&&error_size)error[0]=0;if(stream_url&&stream_size)stream_url[0]=0;
  if(!budget||!video_id||!stream_url||!stream_size){if(error&&error_size)snprintf(error,error_size,"invalid Rutube playback arguments");return 0;}
- char url[128];if(!rv_vk_build_options_url(video_id,url,sizeof url)){if(error&&error_size)snprintf(error,error_size,"invalid Rutube video id");playback_log("invalid-id",video_id,NULL,0,NULL,0);return 0;}
+ /* Rutube video IDs are commonly 32-character UUIDs. The full options
+    endpoint is 132 bytes for that ID, so a 128-byte buffer rejected every
+    normal search result before any network request was made. */
+ char url[RV_VK_URL_CAPACITY];if(!rv_vk_build_options_url(video_id,url,sizeof url)){if(error&&error_size)snprintf(error,error_size,"invalid Rutube video id");playback_log("invalid-id",video_id,NULL,0,NULL,0);return 0;}
  playback_log("request",video_id,url,0,NULL,0);
  FetchResult*r=fetch_result_create(budget);if(!r){if(error&&error_size)snprintf(error,error_size,"not enough memory");playback_log("alloc-failed",video_id,NULL,0,NULL,0);return 0;}
  int ok=fetch_url(budget,url,256u*1024u,30000,r);
