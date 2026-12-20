@@ -43,7 +43,7 @@ static uint64_t media_report_at_us;
 static void report_media_progress(void)
 {
     uint64_t now_us = sceKernelGetSystemTimeWide();
-    if (media_report_at_us != 0 && now_us - media_report_at_us < UINT64_C(2000000))
+    if (media_report_at_us != 0 && now_us - media_report_at_us < UINT64_C(500000))
         return;
     media_report_at_us = now_us;
 
@@ -261,7 +261,15 @@ static void play_video(const RvRutubeVideo *video)
             (void) psp_media_request_seek(&komi.media, target, false);
         }
         (void) psp_media_open_watchdog(&komi.media);
+        uint64_t frame_started_us = sceKernelGetSystemTimeWide();
         komi_playback_frame(&playback, player_overlay, &overlay, true);
+        uint64_t frame_elapsed_us = sceKernelGetSystemTimeWide() - frame_started_us;
+        if (frame_elapsed_us >= UINT64_C(100000)) {
+            komi_result("rutube playback frame slow elapsed-us=%llu state=%d buffering=%d",
+                        (unsigned long long) frame_elapsed_us,
+                        (int) komi.media.machine.state,
+                        komi.media.ui.buffering ? 1 : 0);
+        }
         report_media_progress();
         komi_progress(komi.media.ui.playing ? "rutube-playing" : "rutube-opening");
         if (komi.media.ui.ended || komi.media.ui.failed) {
