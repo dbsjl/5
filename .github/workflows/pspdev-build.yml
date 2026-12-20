@@ -18,6 +18,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Apply bounded RuTube media compatibility fixes
+        run: patch -p1 --forward < patches/tilefinch-rutube-compat.patch
       - name: Fetch verified PSP transport sources
         run: sh vendor/komi-tube/vendor/tilefinch/scripts/fetch-psp-transport-deps.sh
       - name: Cross-compile RVideo
