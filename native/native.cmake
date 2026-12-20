@@ -2,7 +2,7 @@
 # replaces the upstream YouTube UI with the Russian VK Video client.
 set(KOMI_NATIVE_DIR "${CMAKE_CURRENT_LIST_DIR}/../vendor/komi-tube/native")
 set(RVIDEO_APP_DIR "${CMAKE_CURRENT_LIST_DIR}/app")
-set(RVIDEO_VK_DIR "${CMAKE_CURRENT_LIST_DIR}/vk")
+set(RVIDEO_RUTUBE_DIR "${CMAKE_CURRENT_LIST_DIR}/rutube")
 
 if(NOT PSP OR NOT PSP_BROWSER_LIBCURL_TRANSPORT OR PSP_BROWSER_CURL_STUB)
     return()
@@ -39,7 +39,7 @@ function(rvideo_program name title)
             "${KOMI_NATIVE_DIR}/common"
             "${KOMI_NATIVE_DIR}/app"
             "${RVIDEO_APP_DIR}"
-            "${RVIDEO_VK_DIR}")
+            "${RVIDEO_RUTUBE_DIR}")
         target_compile_definitions(${target} PRIVATE
             TILEFINCH_PSP_LIVE_NETWORK=1 TILEFINCH_PSP_LOG_IMPLEMENTATION=1)
         target_link_options(${target} PRIVATE
@@ -87,17 +87,13 @@ function(rvideo_program name title)
     create_pbp_file(TARGET ${name}-elf TITLE "${title}" OUTPUT_DIR "${out}")
 endfunction()
 
-rvideo_program(rvideo "RVideo — VK Видео"
+rvideo_program(rvideo "RVideo — RuTube"
     SOURCES
         "${RVIDEO_APP_DIR}/main.c"
         "${RVIDEO_APP_DIR}/psp_timespec_get.c"
         "${KOMI_NATIVE_DIR}/app/ui.c"
         "${KOMI_NATIVE_DIR}/app/osk.c"
-        "${RVIDEO_VK_DIR}/vk_api.c"
-        "${RVIDEO_VK_DIR}/vk_json.c"
-        "${RVIDEO_VK_DIR}/vk_search.c"
-        "${RVIDEO_VK_DIR}/vk_job.c"
-        "${RVIDEO_VK_DIR}/vk_token.c"
+        "${RVIDEO_RUTUBE_DIR}/rutube.c"
     FILES
         "fonts/TilefinchSans-Regular.ttf=${CMAKE_CURRENT_SOURCE_DIR}/fonts/TilefinchSans-Regular.ttf"
         "fonts/LICENSE-TilefinchSans.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-TilefinchSans.txt"
