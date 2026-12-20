@@ -59,6 +59,8 @@ static void decode(const char*s,int k,char*out,size_t cap){
  }out[w]=0;
 }
 static unsigned number(const char*s,int k){return k>0?(unsigned)strtoul(s+tokens[k].start,NULL,10):0;}
+static int is_true(const char*s,int k){return k>0&&tokens[k].type==JT_PRIMITIVE
+ &&tokens[k].end-tokens[k].start==4&&!memcmp(s+tokens[k].start,"true",4);}
 static int parse_root(const char*s,size_t n,int *root){
  if(!s||!n)return 0;token_count=0;cursor=0;*root=parse_value(s,n,0);ws(s,n);
  return *root>0&&cursor==(int)n&&tokens[*root].type==JT_OBJECT;
