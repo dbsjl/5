@@ -1,16 +1,16 @@
 diff --git a/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h b/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
 --- a/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
 +++ b/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
-@@ -11,6 +11,9 @@
+@@ -11,9 +11,12 @@
 -#define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (64u * 1024u)
-+#define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (256u * 1024u)
++#define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (512u * 1024u)
  #define MEDIA_HLS_MAXIMUM_PLAYLIST_DOWNLOAD_BYTES (2u * 1024u * 1024u)
  #define MEDIA_HLS_RETAINED_LIVE_SEGMENTS 12u
 -#define MEDIA_HLS_MAXIMUM_SEGMENTS 256u
-+/* RuTube VOD playlists commonly contain more than 256 short segments.
-+   The playlist byte cap is 256 KiB and the parser still uses a fixed
-+   bounded table, so this raises the count ceiling without unbounded growth. */
-+#define MEDIA_HLS_MAXIMUM_SEGMENTS 1024u
++/* RuTube VOD playlists can contain well over 1024 short segments. Keep the
++   playlist and entry table explicitly bounded while allowing typical long
++   VOD manifests to be represented without truncating their segment index. */
++#define MEDIA_HLS_MAXIMUM_SEGMENTS 4096u
  #define MEDIA_HLS_MAXIMUM_SEGMENT_BYTES (2u * 1024u * 1024u)
  #define MEDIA_HLS_TRANSPORT_CHUNK_BYTES (16u * 1024u)
 diff --git a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h b/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h
