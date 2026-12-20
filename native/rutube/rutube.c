@@ -112,7 +112,7 @@ int rv_rutube_search(Budget*b,const char*q,RvRutubeSearchResult*out,char*err,siz
 int rv_rutube_resolve(Budget*b,const char*id,char*out,size_t outcap,char*err,size_t cap){
  if(err&&cap)err[0]=0;if(!b||!id||strlen(id)!=32||!out||outcap==0)return 0;
  for(size_t i=0;i<32;i++)if(!isxdigit((unsigned char)id[i]))return 0;
- char url[256],referer[96];snprintf(url,sizeof(url),"https://rutube.ru/api/play/options/%s/?format=json&no_404=true&referer=&sqr4374_compat=1",id);snprintf(referer,sizeof(referer),"https://rutube.ru/video/%s/",id);
+ char url[256],referer[96];snprintf(url,sizeof(url),"https://rutube.ru/api/play/options/%s/?format=json&referer=&no_404=true&sqr4374_compat=1",id);snprintf(referer,sizeof(referer),"https://rutube.ru/video/%s/",id);
  FetchResult*r=fetch_result_create(b);if(!r){if(err&&cap)snprintf(err,cap,"Недостаточно памяти");return 0;}
  int ok=request_json(b,url,referer,r,err,cap);if(ok){
   int root;if(!parse_root(r->data,r->length,&root)){ok=0;if(err&&cap){size_t preview_len=r->length<72?r->length:72;char preview[73];memcpy(preview,r->data,preview_len);preview[preview_len]=0;for(size_t z=0;z<preview_len;z++)if((unsigned char)preview[z]<32)preview[z]=' ';snprintf(err,cap,"Ответ RuTube не JSON (HTTP %ld): %.72s",r->status_code,preview);}}
@@ -128,6 +128,11 @@ int rv_rutube_resolve(Budget*b,const char*id,char*out,size_t outcap,char*err,siz
       int item_url=member(r->data,i,"url");decode(r->data,item_url,out,outcap);if(out[0])break;
      }
     }
+   }
+   if(strncmp(out,"http://",7)==0){
+    size_t olen=strlen(out);
+    if(olen+1<=outcap)memmove(out+8,out+7,olen-6);
+    if(outcap>8)memcpy(out,"https://",8);
    }
    if(!out[0]||strncmp(out,"https://",8)!=0){
     ok=0;
