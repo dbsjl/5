@@ -174,8 +174,10 @@ static void play_video(const RvRutubeVideo *video)
         return;
     }
     draw_notice("Открываем видео…", video->title);
+    char document_url[96];
+    snprintf(document_url, sizeof(document_url), "https://rutube.ru/video/%s/", video->id);
     bool accepted = psp_media_open_page_hls(
-        &komi.media, hls_url, "https://rutube.ru/",
+        &komi.media, hls_url, document_url,
         ++generation, 1, TILEFINCH_REQUEST_MODE_NO_CORS,
         TILEFINCH_CREDENTIALS_OMIT, true, true);
     komi_result("rutube HLS open accepted=%d", accepted ? 1 : 0);
