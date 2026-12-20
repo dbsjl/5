@@ -7,13 +7,15 @@
 
 #define JSON_TOKENS 2048
 #define API_LIMIT (1024u * 1024u)
+#define JSON_MAX_DEPTH 32
 typedef struct { int type, parent; size_t start, end; } JsonTok;
 enum { JT_OBJECT=1, JT_ARRAY, JT_STRING, JT_PRIMITIVE };
 static JsonTok tokens[JSON_TOKENS];
-static int token_count, cursor;
+static int token_count, cursor, parse_depth;
 
 static void ws(const char *s,size_t n){while(cursor<(int)n&&isspace((unsigned char)s[cursor]))cursor++;}
 static int parse_value(const char *s,size_t n,int parent);
+static int parse_value_inner(const char *s,size_t n,int parent);
 static int parse_string(const char *s,size_t n,int parent){
  int k=++token_count;if(k>=JSON_TOKENS)return -1;
  tokens[k]=(JsonTok){JT_STRING,parent,(size_t)++cursor,0};
@@ -22,6 +24,12 @@ static int parse_string(const char *s,size_t n,int parent){
  return -1;
 }
 static int parse_value(const char*s,size_t n,int parent){
+ if (++parse_depth > JSON_MAX_DEPTH) { parse_depth--; return -1; }
+ int result = parse_value_inner(s, n, parent);
+ parse_depth--;
+ return result;
+}
+static int parse_value_inner(const char*s,size_t n,int parent){
  ws(s,n);if(cursor>=(int)n)return -1;
  if(s[cursor]=='"')return parse_string(s,n,parent);
  int k=++token_count;if(k>=JSON_TOKENS)return -1;
@@ -62,7 +70,7 @@ static unsigned number(const char*s,int k){return k>0?(unsigned)strtoul(s+tokens
 static int is_true(const char*s,int k){return k>0&&tokens[k].type==JT_PRIMITIVE
  &&tokens[k].end-tokens[k].start==4&&!memcmp(s+tokens[k].start,"true",4);}
 static int parse_root(const char*s,size_t n,int *root){
- if(!s||!n)return 0;token_count=0;cursor=0;*root=parse_value(s,n,0);ws(s,n);
+ if(!s||!n)return 0;token_count=0;cursor=0;parse_depth=0;*root=parse_value(s,n,0);ws(s,n);
  return *root>0&&cursor==(int)n&&tokens[*root].type==JT_OBJECT;
 }
 static int encode_query(const char*src,char*out,size_t cap){
