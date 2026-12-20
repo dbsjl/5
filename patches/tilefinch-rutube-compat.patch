@@ -1,7 +1,7 @@
 diff --git a/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h b/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
 --- a/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
 +++ b/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
-@@ -11,6 +11,10 @@
+@@ -11,6 +11,9 @@
 -#define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (64u * 1024u)
 +#define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (256u * 1024u)
  #define MEDIA_HLS_MAXIMUM_PLAYLIST_DOWNLOAD_BYTES (2u * 1024u * 1024u)
