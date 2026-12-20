@@ -84,6 +84,14 @@ int __wrap_printf(const char *format, ...)
     int length = vsnprintf(line, sizeof line, format, args);
     va_end(args);
     psp_log_printf("%s", line);
+    /* Keep the complete media pipeline trace in the file users can share.
+       The low-level HLS, transport and decoder code reports through printf;
+       previously those lines went only to psp.log while rvideo.txt stopped
+       at the app-level handoff, hiding the actual playback failure. */
+    if (result_log != NULL) {
+        fputs(line, result_log);
+        fflush(result_log);
+    }
     return length;
 }
 
