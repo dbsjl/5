@@ -13,6 +13,7 @@
 #include "rutube.h"
 #include "tilefinch/request_context.h"
 #include "tilefinch/psp_media_session.h"
+#include "tilefinch/fetch.h"
 
 PSP_MODULE_INFO("RVideo", PSP_MODULE_USER, 0, 1);
 PSP_MAIN_THREAD_PRIORITY(32);
@@ -35,6 +36,7 @@ static uint32_t previous_buttons;
 static uint32_t pressed_buttons;
 static uint32_t button_ok = PSP_CTRL_CIRCLE;
 static uint32_t button_back = PSP_CTRL_CROSS;
+static bool media_transport_ready;
 
 static void input_update(void)
 {
@@ -160,6 +162,11 @@ static void player_overlay(uint16_t *v, void *opaque)
 
 static void play_video(const RvRutubeVideo *video)
 {
+    if (!media_transport_ready) {
+        draw_notice("Сетевой плеер не запущен", "Перезапустите RVideo");
+        sceKernelDelayThread(1800000);
+        return;
+    }
     char hls_url[RV_RUTUBE_URL_CAPACITY] = {0};
     char error[192] = {0};
     draw_notice("Получаем видеопоток…", video->title);
@@ -278,6 +285,12 @@ int main(int argc, char **argv)
     draw_notice("Подключаемся к Wi-Fi…", "Подождите");
     services_ready = komi_services_init();
     komi_result("boot: services initialized=%d", services_ready ? 1 : 0);
+    if (services_ready) {
+        media_transport_ready = fetch_background_transport_initialize(&komi.budget);
+        komi_result("boot: background transport initialized=%d available=%d",
+                    media_transport_ready ? 1 : 0,
+                    fetch_background_transport_available() ? 1 : 0);
+    }
     komi_set_watchdog_seconds(90);
     for (;;) {
         if (services_ready) {
