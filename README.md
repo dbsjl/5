@@ -10,6 +10,7 @@
 - `native/vk/vk_job.c` — cooperative scheduler job для UI: begin/pump/end.
 - `native/vk/vk_token.c` — чтение токена из локального файла; токен не хранится в Git.
 - `native/vk/test_*.c` — host regression tests; workflow находится в `.github/workflows/vk-provider.yml`.
+- `rvideo.cmake` — optional overlay для включения VK-модулей в targets нативного PSP-движка (без UI-интеграции).
 - `vendor/komi-tube` — закреплённый submodule с нативной PSP-сетевой и медиаплеерной основой.
 
 ## Текущее состояние — честно
