@@ -2,7 +2,7 @@ name: PSPDEV cross-build
 
 on:
   push:
-    branches: [rvideo-dev]
+    branches: [rvideo-dev, rvideo-360p-support]
   pull_request:
     branches: [main]
 
