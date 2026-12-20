@@ -5,10 +5,12 @@
 #include <string.h>
 typedef struct { int type,parent; size_t start,end; } Tok;
 enum { OBJ=1, ARR, STR, PRIM };
-static Tok tok[1024]; static int count, at;
+/* Rutube search responses contain many nested fields per result. */
+#define JSON_TOKEN_CAPACITY 8192
+static Tok tok[JSON_TOKEN_CAPACITY]; static int count, at;
 static void skipws(const char*s,size_t n){while(at<(int)n&&isspace((unsigned char)s[at]))at++;}
 static int value(const char*s,size_t n,int parent);
-static int string(const char*s,size_t n,int parent){int k=++count;if(k>=1024)return -1;tok[k]=(Tok){STR,parent,(size_t)++at,0};while(at<(int)n){char ch=s[at++];if(ch=='"'){tok[k].end=(size_t)at-1;return k;}if(ch=='\\'){if(at>=(int)n)return -1;if(s[at]=='u'){if(at+4>=(int)n)return -1;at+=5;}else at++;}}return -1;}
+static int string(const char*s,size_t n,int parent){int k=++count;if(k>=JSON_TOKEN_CAPACITY)return -1;tok[k]=(Tok){STR,parent,(size_t)++at,0};while(at<(int)n){char ch=s[at++];if(ch=='"'){tok[k].end=(size_t)at-1;return k;}if(ch=='\\'){if(at>=(int)n)return -1;if(s[at]=='u'){if(at+4>=(int)n)return -1;at+=5;}else at++;}}return -1;}
 static int value(const char*s,size_t n,int p){skipws(s,n);if(at>=(int)n)return -1;if(s[at]=='"')return string(s,n,p);int k=++count;if(k>=1024)return -1;if(s[at]=='{'||s[at]=='['){char close=s[at]=='{'?'}':']';tok[k]=(Tok){s[at]=='{'?OBJ:ARR,p,(size_t)at++,0};skipws(s,n);while(at<(int)n&&s[at]!=close){if(tok[k].type==OBJ){if(s[at]!='"'||string(s,n,k)<0)return -1;skipws(s,n);if(at>=(int)n||s[at++]!=':')return -1;}if(value(s,n,k)<0)return -1;skipws(s,n);if(at<(int)n&&s[at]==','){at++;skipws(s,n);continue;}break;}if(at>=(int)n||s[at++]!=close)return -1;tok[k].end=(size_t)at;return k;}tok[k]=(Tok){PRIM,p,(size_t)at,0};while(at<(int)n&&s[at]!=','&&s[at]!=']'&&s[at]!='}'&&!isspace((unsigned char)s[at]))at++;tok[k].end=(size_t)at;return tok[k].end>tok[k].start?k:-1;}
 static int keyeq(const char*s,int k,const char*v){return k>0&&tok[k].type==STR&&strlen(v)==tok[k].end-tok[k].start&&!memcmp(s+tok[k].start,v,tok[k].end-tok[k].start);}
 static int get(const char*s,int obj,const char*name){if(obj<1||tok[obj].type!=OBJ)return -1;for(int i=1;i<count;i++)if(tok[i].parent==obj&&keyeq(s,i,name))return i+1;return -1;}
