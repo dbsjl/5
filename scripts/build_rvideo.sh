@@ -2,6 +2,8 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 UPSTREAM="$ROOT/vendor/komi-tube"
+PROJECT_ROOT="$UPSTREAM"
+export PROJECT_ROOT
 . "$UPSTREAM/scripts/env.sh"
 cd "$UPSTREAM"
 cmake --preset psp -DPython3_EXECUTABLE="$UPSTREAM/.venv/bin/python" \
