@@ -33,4 +33,4 @@ RvVkStatus rv_vk_search_pump(RvVkSearchJob*j,RvVkSearchResult*out,char*err,size_
  if(out->api_error_code){if(err&&cap)snprintf(err,cap,"VK API error %ld: %.100s",out->api_error_code,out->api_error);return RV_VK_FAILED;}
  return RV_VK_DONE;
 }
-void rv_vk_search_end(RvVkSearchJob*j){if(!j)return;if(j->scheduler&&j->request_id)(void)fetch_scheduler_discard(j->scheduler,j->request_id);if(j->response)fetch_result_destroy(j->response);if(j->scheduler)fetch_scheduler_destroy(j->scheduler);free(j);}
+void rv_vk_search_end(RvVkSearchJob*j){if(!j)return;if(j->scheduler&&j->request_id){(void)fetch_scheduler_cancel(j->scheduler,j->request_id,"VK search closed");(void)fetch_scheduler_discard(j->scheduler,j->request_id);}if(j->response)fetch_result_destroy(j->response);if(j->scheduler)fetch_scheduler_destroy(j->scheduler);free(j);}
