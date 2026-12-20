@@ -9,6 +9,10 @@
 - `vk_token.c`: reads a token from a local file; token files are ignored by Git.
 - Host-side regression tests and a GitHub Actions workflow for URL and JSON parsing.
 
+## Compiling the provider with the pinned engine
+
+The optional root `rvideo.cmake` overlay adds the VK provider source files to the native `komi-app` ELF/PRX targets when the engine is configured with `-DKOMI_EXTRA_CMAKE=/absolute/path/to/rvideo.cmake`. This checks that the provider is part of the PSP build graph; it does not connect it to the app's buttons/screens or playback route.
+
 ## Still not implemented
 
 This is not yet a working PSP application. The current provider files are not wired into the upstream native app's screen flow. Specifically missing:
