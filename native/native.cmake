@@ -91,7 +91,7 @@ rvideo_program(rvideo "RVideo — VK Видео"
     SOURCES
         "${RVIDEO_APP_DIR}/main.c"
         "${RVIDEO_APP_DIR}/psp_timespec_get.c"
-        "${KOMI_NATIVE_DIR}/app/ui.c"
+        "${RVIDEO_APP_DIR}/ui.c"
         "${KOMI_NATIVE_DIR}/app/osk.c"
         "${RVIDEO_VK_DIR}/vk_api.c"
         "${RVIDEO_VK_DIR}/vk_json.c"
