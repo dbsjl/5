@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define JSON_TOKENS 8192
+#define JSON_TOKENS 16384
 #define API_LIMIT (1024u * 1024u)
 #define JSON_MAX_DEPTH 32
 typedef struct { int type, parent; size_t start, end; } JsonTok;
@@ -81,9 +81,9 @@ static int encode_query(const char*src,char*out,size_t cap){
   if(plain)out[w++]=(char)c;else{out[w++]='%';out[w++]=hex[c>>4];out[w++]=hex[c&15];}
  }out[w]=0;return 1;
 }
-static int request_json(Budget*b,const char*url,FetchResult*r,char*err,size_t cap){
+static int request_json(Budget*b,const char*url,const char*referer,FetchResult*r,char*err,size_t cap){
  FetchRequest req={.accept="application/json, text/plain, */*",
-  .referer="https://rutube.ru/video/",.user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+  .referer=referer?referer:"https://rutube.ru/",.user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
   .credentials=FETCH_CREDENTIALS_OMIT,.connect_timeout_ms=5000};
  if(!fetch_request_cancelable(b,url,&req,API_LIMIT,30000,NULL,NULL,r)
     ||r->status_code<200||r->status_code>=300||!r->data){
@@ -96,7 +96,7 @@ int rv_rutube_search(Budget*b,const char*q,RvRutubeSearchResult*out,char*err,siz
  char encoded[768],url[1024];if(!encode_query(q,encoded,sizeof(encoded))){if(err&&cap)snprintf(err,cap,"Слишком длинный запрос");return 0;}
  snprintf(url,sizeof(url),"https://rutube.ru/api/search/video/?query=%s&page=1&limit=20",encoded);
  FetchResult*r=fetch_result_create(b);if(!r){if(err&&cap)snprintf(err,cap,"Недостаточно памяти");return 0;}
- int ok=request_json(b,url,r,err,cap);if(ok){
+ int ok=request_json(b,url,"https://rutube.ru/",r,err,cap);if(ok){
   int root;if(!parse_root(r->data,r->length,&root)){ok=0;if(err&&cap)snprintf(err,cap,"RuTube вернул неверный JSON");}
   else{memset(out,0,sizeof(*out));int arr=member(r->data,root,"results");
    if(arr<1||tokens[arr].type!=JT_ARRAY){ok=0;if(err&&cap)snprintf(err,cap,"В ответе RuTube нет списка видео");}
@@ -112,13 +112,31 @@ int rv_rutube_search(Budget*b,const char*q,RvRutubeSearchResult*out,char*err,siz
 int rv_rutube_resolve(Budget*b,const char*id,char*out,size_t outcap,char*err,size_t cap){
  if(err&&cap)err[0]=0;if(!b||!id||strlen(id)!=32||!out||outcap==0)return 0;
  for(size_t i=0;i<32;i++)if(!isxdigit((unsigned char)id[i]))return 0;
- char url[256];snprintf(url,sizeof(url),"https://rutube.ru/api/play/options/%s/?format=json&no_404=true&referer=&sqr4374_compat=1&pver=v2",id);
+ char url[256],referer[96];snprintf(url,sizeof(url),"https://rutube.ru/api/play/options/%s/?format=json&no_404=true&referer=&sqr4374_compat=1",id);snprintf(referer,sizeof(referer),"https://rutube.ru/video/%s/",id);
  FetchResult*r=fetch_result_create(b);if(!r){if(err&&cap)snprintf(err,cap,"Недостаточно памяти");return 0;}
- int ok=request_json(b,url,r,err,cap);if(ok){
+ int ok=request_json(b,url,referer,r,err,cap);if(ok){
   int root;if(!parse_root(r->data,r->length,&root)){ok=0;if(err&&cap){size_t preview_len=r->length<72?r->length:72;char preview[73];memcpy(preview,r->data,preview_len);preview[preview_len]=0;for(size_t z=0;z<preview_len;z++)if((unsigned char)preview[z]<32)preview[z]=' ';snprintf(err,cap,"Ответ RuTube не JSON (HTTP %ld): %.72s",r->status_code,preview);}}
-  else{int balancer=member(r->data,root,"video_balancer");int u=member(r->data,balancer,"m3u8");
+  else{
+   int balancer=member(r->data,root,"video_balancer");
+   int u=member(r->data,balancer,"m3u8");
    decode(r->data,u,out,outcap);
-   if(!out[0]||strncmp(out,"https://",8)!=0){ok=0;if(err&&cap)snprintf(err,cap,"RuTube не выдал совместимый HLS-поток");}
+   if(!out[0]){
+    int live=member(r->data,root,"live_streams");
+    int hls=member(r->data,live,"hls");
+    if(hls>0&&tokens[hls].type==JT_ARRAY){
+     for(int i=hls+1;i<=token_count;i++)if(tokens[i].parent==hls&&tokens[i].type==JT_OBJECT){
+      int item_url=member(r->data,i,"url");decode(r->data,item_url,out,outcap);if(out[0])break;
+     }
+    }
+   }
+   if(!out[0]||strncmp(out,"https://",8)!=0){
+    ok=0;
+    int detail=member(r->data,root,"detail");
+    int type=member(r->data,detail,"type");
+    char reason[80]="";
+    decode(r->data,type,reason,sizeof(reason));
+    if(err&&cap)snprintf(err,cap,"Нет HLS-потока (detail=%s)",reason[0]?reason:"нет");
+   }
   }
  }
  fetch_result_destroy(r);return ok;
