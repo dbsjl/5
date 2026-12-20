@@ -36,48 +36,170 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h b/
 diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c b/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c
 --- a/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c
 +++ b/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c
-@@ -285,7 +285,8 @@ static MediaHlsTransportPollResult psp_hls_poll(
-     }
-     if (!request->headers_admitted) {
-         if (!psp_hls_admit_headers(context, request, error, error_size)) {
-             if (error != NULL && error[0] != '\0') {
-                 context->last_transport_retryable = false;
-                 (void) fetch_background_transport_cancel(
-                     handle, "HLS response authority refused");
-                 *request = (PspHlsRequest) {0};
-                 return MEDIA_HLS_TRANSPORT_ERROR;
-             }
+@@ -269,78 +269,88 @@
+-static MediaHlsTransportPollResult psp_hls_poll(
+-    void *opaque, uint64_t handle, unsigned char *destination,
+-    size_t capacity, size_t *length, char *error, size_t error_size)
+-{
+-    PspMediaHlsContext *context = opaque;
+-    PspHlsRequest *request = psp_hls_request(context, handle);
+-    if (length != NULL) *length = 0;
+-    if (request == NULL) {
+-        if (context != NULL) context->last_transport_retryable = false;
+-        snprintf(error, error_size, "%s", "HLS request disappeared");
+-        return MEDIA_HLS_TRANSPORT_ERROR;
+-    }
+-    FetchBackgroundProgress progress = {0};
+-    if (!fetch_background_transport_progress(handle, &progress)) {
+-        context->last_transport_retryable = false;
+-        *request = (PspHlsRequest) {0};
+-        snprintf(error, error_size, "%s", "HLS worker lost request");
+-        return MEDIA_HLS_TRANSPORT_ERROR;
+-    }
+-    if (!request->headers_admitted) {
+-        if (!psp_hls_admit_headers(context, request, error, error_size)) {
+-            if (error != NULL && error[0] != '\0') {
+-                context->last_transport_retryable = false;
+-                (void) fetch_background_transport_cancel(
+-                    handle, "HLS response authority refused");
+-                *request = (PspHlsRequest) {0};
+-                return MEDIA_HLS_TRANSPORT_ERROR;
+-            }
 -            return MEDIA_HLS_TRANSPORT_WAIT;
+-        }
+-    }
+-    if (fetch_background_transport_take_chunk(
+-            handle, destination, capacity, length)) {
+-        request->consumed += *length;
+-        return MEDIA_HLS_TRANSPORT_CHUNK;
+-    }
+-    if (!progress.complete) return MEDIA_HLS_TRANSPORT_WAIT;
+-
+-    FetchResult *result = fetch_result_create(context->budget);
+-    if (result == NULL) {
+-        context->last_transport_retryable = false;
+-        snprintf(error, error_size, "%s", "HLS completion budget refused");
+-        return MEDIA_HLS_TRANSPORT_ERROR;
+-    }
+-    bool success = fetch_background_transport_take_fetch_result_consumed(
+-        handle, context->budget, result, request->consumed);
+-    context->last_transport_code = result->transport_code;
+-    context->last_transport_retryable = !success
+-        && (result->transport_code != 0 || result->timed_out
+-            || (result->status_code >= 200 && result->status_code < 300
+-                && result->received_body_bytes != request->consumed));
+-    if (success) {
+-        TilefinchRequestContext cookie_context = {
+-            .target_url = request->url,
+-            .initiator_url = context->document_url,
+-            .top_level_url = context->document_url,
+-            .method = "GET",
+-            .mode = context->mode,
+-            .credentials = context->credentials,
+-            .destination = TILEFINCH_DESTINATION_MEDIA
+-        };
+-        for (size_t i = 0; i < result->set_cookie_count; i++) {
+-            cookie_context.target_url = fetch_set_cookie_url(
+-                result, i, result->effective_url);
+-            (void) browser_session_cookie_set_http_context(
+-                context->session, &cookie_context, result->set_cookies[i]);
+-        }
+-    } else {
+-        snprintf(error, error_size, "HLS fetch failed: %.120s",
+-                 result->error[0] == '\0' ? "incomplete response"
+-                                          : result->error);
+-    }
+-    fetch_result_free(result);
+-    *request = (PspHlsRequest) {0};
+-    return success ? MEDIA_HLS_TRANSPORT_COMPLETE
+-                   : MEDIA_HLS_TRANSPORT_ERROR;
+-}
+-
++static MediaHlsTransportPollResult psp_hls_poll(
++    void *opaque, uint64_t handle, unsigned char *destination,
++    size_t capacity, size_t *length, char *error, size_t error_size)
++{
++    PspMediaHlsContext *context = opaque;
++    PspHlsRequest *request = psp_hls_request(context, handle);
++    if (length != NULL) *length = 0;
++    if (request == NULL) {
++        if (context != NULL) context->last_transport_retryable = false;
++        snprintf(error, error_size, "%s", "HLS request disappeared");
++        return MEDIA_HLS_TRANSPORT_ERROR;
++    }
++    FetchBackgroundProgress progress = {0};
++    if (!fetch_background_transport_progress(handle, &progress)) {
++        context->last_transport_retryable = false;
++        *request = (PspHlsRequest) {0};
++        snprintf(error, error_size, "%s", "HLS worker lost request");
++        return MEDIA_HLS_TRANSPORT_ERROR;
++    }
++    if (!request->headers_admitted) {
++        if (!psp_hls_admit_headers(context, request, error, error_size)) {
++            if (error != NULL && error[0] != '\0') {
++                context->last_transport_retryable = false;
++                (void) fetch_background_transport_cancel(
++                    handle, "HLS response authority refused");
++                *request = (PspHlsRequest) {0};
++                return MEDIA_HLS_TRANSPORT_ERROR;
++            }
 +            /* A transport may fail before receiving any HTTP headers.
 +               Do not wait forever for headers after its worker is complete:
 +               fall through and consume the final FetchResult below. */
 +            if (!progress.complete) return MEDIA_HLS_TRANSPORT_WAIT;
-         }
-     }
--    if (fetch_background_transport_take_chunk(
++        }
++    }
 +    if (request->headers_admitted && fetch_background_transport_take_chunk(
-             handle, destination, capacity, length)) {
-         request->consumed += *length;
-         return MEDIA_HLS_TRANSPORT_CHUNK;
-@@ -310,7 +311,9 @@ static MediaHlsTransportPollResult psp_hls_poll(
-         return MEDIA_HLS_TRANSPORT_ERROR;
-     }
--    bool success = fetch_background_transport_take_fetch_result_consumed(
++            handle, destination, capacity, length)) {
++        request->consumed += *length;
++        return MEDIA_HLS_TRANSPORT_CHUNK;
++    }
++    if (!progress.complete) return MEDIA_HLS_TRANSPORT_WAIT;
++
++    FetchResult *result = fetch_result_create(context->budget);
++    if (result == NULL) {
++        context->last_transport_retryable = false;
++        snprintf(error, error_size, "%s", "HLS completion budget refused");
++        return MEDIA_HLS_TRANSPORT_ERROR;
++    }
 +    bool transport_success =
 +        fetch_background_transport_take_fetch_result_consumed(
-         handle, context->budget, result, request->consumed);
++            handle, context->budget, result, request->consumed);
 +    bool success = request->headers_admitted && transport_success;
-     context->last_transport_code = result->transport_code;
-     context->last_transport_retryable = !success
-         && (result->transport_code != 0 || result->timed_out
-@@ -335,6 +338,9 @@ static MediaHlsTransportPollResult psp_hls_poll(
-                  context->session, &cookie_context, result->set_cookies[i]);
-         }
-     } else {
-+        if (transport_success && !request->headers_admitted)
++    context->last_transport_code = result->transport_code;
++    context->last_transport_retryable = !success
++        && (result->transport_code != 0 || result->timed_out
++            || (result->status_code >= 200 && result->status_code < 300
++                && result->received_body_bytes != request->consumed));
++    if (success) {
++        TilefinchRequestContext cookie_context = {
++            .target_url = request->url,
++            .initiator_url = context->document_url,
++            .top_level_url = context->document_url,
++            .method = "GET",
++            .mode = context->mode,
++            .credentials = context->credentials,
++            .destination = TILEFINCH_DESTINATION_MEDIA
++        };
++        for (size_t i = 0; i < result->set_cookie_count; i++) {
++            cookie_context.target_url = fetch_set_cookie_url(
++                result, i, result->effective_url);
++            (void) browser_session_cookie_set_http_context(
++                context->session, &cookie_context, result->set_cookies[i]);
++        }
++    } else {
++        if (transport_success && !request->headers_admitted) {
 +            snprintf(error, error_size, "%s",
 +                     "HLS response completed without admitted headers");
-+        else
-         snprintf(error, error_size, "HLS fetch failed: %.120s",
-                  result->error[0] == '\0' ? "incomplete response"
-                                           : result->error);
++        } else {
++            snprintf(error, error_size, "HLS fetch failed: %.120s",
++                     result->error[0] == '\0' ? "incomplete response"
++                                              : result->error);
++        }
++    }
++    fetch_result_free(result);
++    *request = (PspHlsRequest) {0};
++    return success ? MEDIA_HLS_TRANSPORT_COMPLETE
++                   : MEDIA_HLS_TRANSPORT_ERROR;
++}
++
