@@ -30,7 +30,7 @@ int rv_vk_build_search_url(const char *query, const char *access_token,
                            char *url, size_t url_size)
 {
     static const char prefix[] = "https://api.vk.com/method/video.search?q=";
-    static const char middle[] = "&count=20&sort=2&adult=0&access_token=";
+    static const char middle[] = "&count=20&sort=2&adult=0&filters=vk&access_token=";
     static const char suffix[] = "&v=" RV_VK_API_VERSION;
     size_t used = 0;
     if (!query || !access_token || !url || url_size == 0
