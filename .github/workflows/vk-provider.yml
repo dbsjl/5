@@ -1,0 +1,19 @@
+name: VK provider host tests
+on:
+  push:
+    branches: [main, rvideo-dev]
+  pull_request:
+    branches: [main]
+jobs:
+  vk-parser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile VK provider portable tests
+        run: |
+          cc -std=c99 -O2 -Wall -Wextra -Inative/vk native/vk/vk_api.c native/vk/test_vk_api.c -o /tmp/test-vk-api
+          cc -std=c99 -O2 -Wall -Wextra -Inative/vk native/vk/vk_json.c native/vk/test_vk_json.c -o /tmp/test-vk-json
+      - name: Run VK provider tests
+        run: |
+          /tmp/test-vk-api
+          /tmp/test-vk-json

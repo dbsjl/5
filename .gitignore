@@ -1,0 +1,12 @@
+# Local VK credentials — never commit these
+vk_token.txt
+vk_token.cfg
+native/vk/vk_token.txt
+
+# Build products
+build/
+dist/
+*.elf
+*.prx
+*.PBP
+EBOOT.PBP
