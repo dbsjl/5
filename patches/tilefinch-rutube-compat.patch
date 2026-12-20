@@ -34,8 +34,7 @@ diff --git a/vendor/tilefinch/src/media_backend_psp_policy.h b/vendor/tilefinch/
 +       rejected: those require a different decoder program or wider surfaces. */
 +    bool narrow_baseline_level31 =
 +        profile == PSP_MEDIA_AVC_PROFILE_BASELINE && level == 31u
-+        && width <= PSP_MEDIA_240P_MAX_WIDTH
-+        && height <= PSP_MEDIA_240P_MAX_HEIGHT;
++        && width <= 432u && height <= 240u;
 +    if (policy == NULL || width == 0 || height == 0
 +        || level == 0
 +        || (level > PSP_MEDIA_AVC_MAXIMUM_LEVEL && !narrow_baseline_level31))
