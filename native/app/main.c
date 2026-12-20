@@ -245,21 +245,34 @@ int main(int argc, char **argv)
     char path[256];
     komi_sibling_path(path, sizeof(path), "fonts/TilefinchSans-Regular.ttf");
     (void) ui_init(&ui_budget, path);
-    draw_notice("Подключаемся к Wi-Fi…", NULL);
-    if (!komi_services_init()) {
-        draw_notice("Нет подключения к Wi-Fi", "Проверьте сохранённую сеть 2.4 ГГц");
-        sceKernelDelayThread(3500000);
-        komi_log_close("offline");
-        sceKernelExitGame();
-        return 0;
-    }
+    /*
+     * Do not terminate the application when Wi-Fi is unavailable at launch.
+     * PSP users may need to reconnect a saved access point first; leaving the
+     * app alive also makes startup/network failures visible instead of looking
+     * like a crash back to the XMB.
+     */
+    bool services_ready = false;
+    draw_notice("Подключаемся к Wi-Fi…", "Подождите");
+    services_ready = komi_services_init();
     komi_set_watchdog_seconds(90);
     for (;;) {
-        draw_notice("RVideo — RuTube", "O — поиск   START — выход");
+        if (services_ready) {
+            draw_notice("RVideo — RuTube", "O — поиск   START — выход");
+        } else {
+            draw_notice("Нет подключения к Wi-Fi",
+                        "O — повторить   START — выход");
+        }
         input_update();
         if (hit(PSP_CTRL_START)) break;
-        if (hit(button_ok) || hit(PSP_CTRL_TRIANGLE)) (void) search_dialog();
-        komi_progress("home");
+        if (hit(button_ok) || hit(PSP_CTRL_TRIANGLE)) {
+            if (!services_ready) {
+                draw_notice("Подключаемся к Wi-Fi…", "Проверьте сохранённую сеть");
+                services_ready = komi_services_init();
+            } else {
+                (void) search_dialog();
+            }
+        }
+        komi_progress(services_ready ? "home" : "offline");
         sceDisplayWaitVblankStart();
     }
     psp_media_close(&komi.media);
