@@ -128,8 +128,10 @@ static bool load_search(const char *query)
     komi_progress("rutube-search");
     if (!rv_rutube_search(&komi.budget, query, &results, error, sizeof(error))) {
         message(error[0] ? error : "Ошибка поиска RuTube");
+        komi_result("rutube search failed: %s", notice);
         return false;
     }
+    komi_result("rutube search completed: results=%u", (unsigned) results.count);
     message("");
     return true;
 }
@@ -162,9 +164,11 @@ static void play_video(const RvRutubeVideo *video)
     char error[192] = {0};
     draw_notice("Получаем видеопоток…", video->title);
     komi_progress("rutube-resolve");
+    komi_result("rutube resolve started");
     if (!rv_rutube_resolve(&komi.budget, video->id, hls_url,
                            sizeof(hls_url), error, sizeof(error))) {
         message(error[0] ? error : "Не удалось получить HLS");
+        komi_result("rutube resolve failed: %s", notice);
         draw_notice("Видео недоступно", notice);
         sceKernelDelayThread(2200000);
         return;
@@ -174,6 +178,7 @@ static void play_video(const RvRutubeVideo *video)
         &komi.media, hls_url, "https://rutube.ru/",
         ++generation, 1, TILEFINCH_REQUEST_MODE_NO_CORS,
         TILEFINCH_CREDENTIALS_OMIT, true, true);
+    komi_result("rutube HLS open accepted=%d", accepted ? 1 : 0);
     memset(hls_url, 0, sizeof(hls_url));
     if (!accepted) {
         message("Плеер не принял HLS-поток");
@@ -202,7 +207,12 @@ static void play_video(const RvRutubeVideo *video)
         (void) psp_media_open_watchdog(&komi.media);
         komi_playback_frame(&playback, player_overlay, &overlay, true);
         komi_progress(komi.media.ui.playing ? "rutube-playing" : "rutube-opening");
-        if (komi.media.ui.ended || komi.media.ui.failed) sceKernelDelayThread(10000);
+        if (komi.media.ui.ended || komi.media.ui.failed) {
+            komi_result("playback stopped ended=%d failed=%d",
+                        komi.media.ui.ended ? 1 : 0,
+                        komi.media.ui.failed ? 1 : 0);
+            sceKernelDelayThread(10000);
+        }
         if (hit(PSP_CTRL_START)) break;
     }
     komi_playback_close(&playback);
@@ -241,7 +251,9 @@ static bool search_dialog(void)
 int main(int argc, char **argv)
 {
     komi_log_open(argc > 0 ? argv[0] : NULL, "rvideo.txt");
+    komi_result("boot: RVideo RuTube starting");
     komi_platform_init(false);
+    komi_result("boot: platform initialized");
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_DIGITAL);
     int accept = 0;
@@ -263,6 +275,7 @@ int main(int argc, char **argv)
     bool services_ready = false;
     draw_notice("Подключаемся к Wi-Fi…", "Подождите");
     services_ready = komi_services_init();
+    komi_result("boot: services initialized=%d", services_ready ? 1 : 0);
     komi_set_watchdog_seconds(90);
     for (;;) {
         if (services_ready) {
@@ -279,6 +292,8 @@ int main(int argc, char **argv)
             if (!services_ready) {
                 draw_notice("Подключаемся к Wi-Fi…", "Проверьте сохранённую сеть");
                 services_ready = komi_services_init();
+                komi_result("network retry initialized=%d",
+                            services_ready ? 1 : 0);
             } else {
                 (void) search_dialog();
             }
@@ -286,7 +301,8 @@ int main(int argc, char **argv)
         komi_progress(services_ready ? "home" : "offline");
         sceDisplayWaitVblankStart();
     }
-    psp_media_close(&komi.media);
+    if (services_ready) psp_media_close(&komi.media);
+    komi_result("shutdown: user requested exit");
     komi_log_close("normal");
     sceKernelExitGame();
     return 0;
