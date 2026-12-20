@@ -1,6 +1,7 @@
 #include "vk_json.h"
 #include <ctype.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 typedef struct { int type,parent; size_t start,end; } Tok;
 enum { OBJ=1, ARR, STR, PRIM };
