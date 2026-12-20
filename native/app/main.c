@@ -113,7 +113,9 @@ static void draw_list(size_t selected)
     }
     ui_fill(v, 0, H - FOOT, W, FOOT, UI_BAR);
     ui_text(v, 8, H - FOOT + 5, W - 8,
-            "O — открыть   X — назад   START — новый поиск", 12, UI_TEXT_MUTED);
+            button_ok == PSP_CTRL_CROSS
+                ? "КРЕСТ — открыть   КРУГ — назад   START — поиск"
+                : "КРУГ — открыть   КРЕСТ — назад   START — поиск", 12, UI_TEXT_MUTED);
     frame_end();
 }
 
@@ -148,23 +150,37 @@ static bool load_search(const char *query)
     return true;
 }
 
-typedef struct { const char *title; } PlayerOverlay;
+typedef struct { const char *title; uint64_t controls_until_us; } PlayerOverlay;
 
 static void player_overlay(uint16_t *v, void *opaque)
 {
     PlayerOverlay *overlay = (PlayerOverlay *) opaque;
     const PspUiMediaState *ui = &komi.media.ui;
-    if (ui->failed || (!ui->playing && !ui->buffering)) {
-        ui_shade(v, 0, 0, W, TOP);
-        ui_text(v, 8, 6, W - 8, ui->failed ? "Не удалось запустить видео" : "Загрузка…",
-                16, UI_TEXT);
-    }
-    ui_shade(v, 0, H - FOOT, W, FOOT);
-    ui_text(v, 8, H - FOOT + 5, W - 8,
-            "O — пауза   ←/→ — перемотка   X — назад", 12, UI_TEXT);
-    if (overlay && overlay->title && overlay->title[0]) {
-        ui_shade(v, 0, 0, W, TOP);
+    uint64_t now = komi_now_us();
+    bool visible = overlay && (now < overlay->controls_until_us
+                                || ui->failed || ui->ended);
+    if (!visible) return;
+
+    ui_shade(v, 0, 0, W, TOP + 4);
+    if (ui->failed) {
+        ui_text(v, 8, 6, W - 8, "Не удалось запустить видео", 14, UI_TEXT);
+    } else if (overlay && overlay->title) {
         ui_text(v, 8, 6, W - 8, overlay->title, 14, UI_TEXT);
+    }
+
+    /* Minimal player HUD: the timeline is proportional to media time. */
+    ui_shade(v, 0, H - 36, W, 36);
+    ui_text(v, 8, H - 32, W - 8,
+            "КРУГ — пауза   ←/→ — 10 сек   КРЕСТ — назад", 12, UI_TEXT);
+    int left = 12, width = W - 24, y = H - 10;
+    ui_fill(v, left, y, width, 4, UI_RGB(105, 105, 105));
+    if (ui->duration_us > 0) {
+        uint64_t current = ui->current_time_us;
+        if (current > ui->duration_us) current = ui->duration_us;
+        int filled = (int) ((current * (uint64_t) width) / ui->duration_us);
+        if (filled > 0) ui_fill(v, left, y, filled, 4, UI_ACCENT);
+        int knob = left + filled;
+        ui_fill(v, knob - 2, y - 2, 4, 8, UI_TEXT);
     }
 }
 
@@ -191,11 +207,12 @@ static void play_video(const RvVkVideo *video)
         sceKernelDelayThread(1800000);
         return;
     }
-    PlayerOverlay overlay = { video->title };
+    PlayerOverlay overlay = { video->title, komi_now_us() + UINT64_C(4000000) };
     KomiPlayback playback = {0};
     previous_buttons = ~0u;
     for (;;) {
         input_update();
+        if (pressed_buttons) overlay.controls_until_us = komi_now_us() + UINT64_C(3000000);
         if (hit(button_back)) break;
         if (hit(button_ok)) {
             PspUiMediaIntent intent = { .action = PSP_UI_MEDIA_ACTION_PLAY_PAUSE };
@@ -262,7 +279,7 @@ int main(int argc, char **argv)
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_DIGITAL);
     int accept = 0;
-    if (sceUtilityGetSystemParamInt(PSP_SYSTEMPARAM_ID_INT_UNKNOWN, &accept) >= 0
+    if (sceUtilityGetSystemParamInt(PSP_SYSTEMPARAM_ID_INT_BUTTON_SWAP, &accept) >= 0
         && accept == 1) {
         button_ok = PSP_CTRL_CROSS;
         button_back = PSP_CTRL_CIRCLE;
@@ -281,7 +298,7 @@ int main(int argc, char **argv)
     }
     komi_set_watchdog_seconds(90);
     for (;;) {
-        draw_notice("RVideo — Rutube", "O — поиск   START — выход");
+        draw_notice("RVideo — Rutube", button_ok == PSP_CTRL_CROSS ? "КРЕСТ — поиск   START — выход" : "КРУГ — поиск   START — выход");
         input_update();
         if (hit(PSP_CTRL_START)) break;
         if (hit(button_ok) || hit(PSP_CTRL_TRIANGLE)) (void) search_dialog();
