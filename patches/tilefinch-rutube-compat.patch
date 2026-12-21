@@ -234,7 +234,7 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c b/vendor/kom
 diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c b/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
 --- a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
 +++ b/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
-@@ -862,16 +862,16 @@ uint64_t psp_media_session_decode_clock_us(
+@@ -862,16 +862,27 @@ uint64_t psp_media_session_decode_clock_us(
  {
      if (media == NULL) return 0;
      uint64_t base_us = media->clock_us;
@@ -244,17 +244,33 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c b/vendor/
 -       is the same monotonic horizon used by the exact seek job, without
 -       allowing wall time or muted audio to leak into presentation. */
 -    if (media->presentation_preroll_audio_held
-+    /* Preroll and rebuffering both freeze the audible/presentation clock,
-+       but decoding must continue to extend the available runway. Use the
-+       latest accepted packet only for the private decode horizon; never
-+       advance the public clock or presentation timestamps from this value. */
-+    if ((media->presentation_preroll_audio_held
-+         || media->buffering_service_active)
-         && media->playback != NULL) {
-         uint64_t buffered_us =
-             media_playback_buffered_until_us(media->playback);
-         if (buffered_us > base_us) base_us = buffered_us;
-     }
++    /* Preroll and rebuffering freeze the public clock, but decoding must keep
++       extending the available runway. During ordinary A/V playback, a stalled
++       audio cursor must not strand later buffered packets behind the decode
++       horizon. Move only the private horizon; presentation timestamps and the
++       audible clock remain owned by their existing paths. */
++    if (media->playback != NULL) {
++        uint64_t buffered_us =
++            media_playback_buffered_until_us(media->playback);
++        if (media->presentation_preroll_audio_held
++            || media->buffering_service_active) {
++            if (buffered_us > base_us) base_us = buffered_us;
++        } else if (media->ui.playing
++                   && media_playback_has_audio(media->playback)) {
++            /* Do not decode arbitrarily far ahead of live presentation. The
++               backend still applies its own queue/surface backpressure. */
++            uint64_t ceiling_us = media->clock_us > UINT64_MAX - 500000u
++                ? UINT64_MAX : media->clock_us + 500000u;
++            if (buffered_us > ceiling_us) buffered_us = ceiling_us;
++            if (buffered_us > base_us) base_us = buffered_us;
++        }
++    }
+-        || media->buffering_service_active)
+-        && media->playback != NULL) {
+-        uint64_t buffered_us =
+-            media_playback_buffered_until_us(media->playback);
+-        if (buffered_us > base_us) base_us = buffered_us;
+-    }
      return psp_media_decode_clock_us(base_us, awaiting_first_frame);
  }
 
