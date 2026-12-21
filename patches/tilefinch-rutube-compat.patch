@@ -219,3 +219,14 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c b/vendor/komi
 +                   : MEDIA_HLS_TRANSPORT_ERROR;
 +}
 +
+diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c b/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c
+--- a/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c
++++ b/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c
+@@ -855,7 +855,7 @@
+     }
+     if (media->audio_only || media->offline_source || media->page_source
+         || media->requested_quality != BROWSER_YOUTUBE_QUALITY_360P
+-        || media->stream.height <= 240
++        || (media->stream.height != 0 && media->stream.height <= 240)
+         || media->quality_fallback_attempted
+         || psp_media_cancel_requested(media)) return false;
