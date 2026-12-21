@@ -277,7 +277,7 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c b/vendor/kom
 diff --git a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c b/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c
 --- a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c
 +++ b/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c
-@@ -6580,6 +6580,20 @@ static bool psp_media_take_frame(void *opaque, MediaVideoFrame *frame)
+@@ -6580,6 +6580,26 @@ static bool psp_media_take_frame(void *opaque, MediaVideoFrame *frame)
          else if (backend->frame_identity != 0)
              backend->cadence.take_stale++;
          else backend->cadence.take_empty++;
@@ -304,7 +304,7 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c b/vendor/
          psp_media_trace_take(
              backend->reading_slot >= 0
                  ? backend->slots[backend->reading_slot].identity : 0,
-@@ -6660,6 +6674,18 @@ static bool psp_media_take_frame(void *opaque, MediaVideoFrame *frame)
+@@ -6660,5 +6674,26 @@ static bool psp_media_take_frame(void *opaque, MediaVideoFrame *frame)
             > picture->duration_us / 2u) {
          backend->cadence.take_early++;
 +#if defined(TILEFINCH_PSP_VALIDATION_LOG)
