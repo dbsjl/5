@@ -222,7 +222,7 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c b/vendor/komi
 diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c b/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c
 --- a/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c
 +++ b/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c
-@@ -855,7 +855,7 @@
+@@ -855,6 +855,6 @@
      }
      if (media->audio_only || media->offline_source || media->page_source
          || media->requested_quality != BROWSER_YOUTUBE_QUALITY_360P
