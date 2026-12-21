@@ -36,6 +36,32 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h b/
 diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c b/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c
 --- a/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c
 +++ b/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c
+@@ -116,9 +116,8 @@ static bool psp_hls_redirect_url_supported(const char *value)
+ {
+     TilefinchUrl url;
+     return tilefinch_url_parse(value, &url)
+-        && (url.scheme == TILEFINCH_URL_SCHEME_HTTP
+-            || url.scheme == TILEFINCH_URL_SCHEME_HTTPS);
++        && url.scheme == TILEFINCH_URL_SCHEME_HTTPS;
+ }
+ 
+ static uint64_t psp_hls_start_sized(
+@@ -176,11 +175,12 @@ static uint64_t psp_hls_start_sized(
+     FetchRequest stream_request = authorized == NULL
+         ? (FetchRequest) {0} : *authorized;
+     /* The prepared request owns the page authority and cookie snapshot. The
+-       streaming worker additionally requires a redirect validator because
+-       it has no BrowserSession on its thread. Same-origin remains the hard
+-       redirect boundary; this callback admits only syntactically valid HTTP
+-       targets before that origin comparison is applied. */
++       streaming worker additionally requires a redirect validator because
++       it has no BrowserSession on its thread. RuTube media is commonly served
++       from CDN hosts distinct from the manifest host; admit HTTPS redirects
++       while rejecting cleartext HTTP downgrade targets. */
+     stream_request.redirect_url_validator =
+         psp_hls_redirect_url_supported;
+-    stream_request.redirect_same_origin_only = true;
++    stream_request.redirect_same_origin_only = false;
 @@ -269,78 +269,88 @@
 -static MediaHlsTransportPollResult psp_hls_poll(
 -    void *opaque, uint64_t handle, unsigned char *destination,
