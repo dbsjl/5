@@ -230,3 +230,30 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c b/vendor/kom
 +        || (media->stream.height != 0 && media->stream.height <= 240)
          || media->quality_fallback_attempted
          || psp_media_cancel_requested(media)) return false;
+
+diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c b/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
+--- a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
++++ b/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
+@@ -861,14 +861,17 @@ uint64_t psp_media_session_decode_clock_us(
+ {
+     if (media == NULL) return 0;
+     uint64_t base_us = media->clock_us;
+-    /* Preroll freezes the audible/presentation clock at the requested time,
+-       but video still has to walk forward from its random-access point. Use
+-       accepted-source progress to move only the private decode horizon. This
+-       is the same monotonic horizon used by the exact seek job, without
+-       allowing wall time or muted audio to leak into presentation. */
+-    if (media->presentation_preroll_audio_held
++    /* Preroll and rebuffering both freeze the audible/presentation clock,
++       but decoding must continue to extend the available runway. Use the
++       latest accepted packet only for the private decode horizon; never
++       advance the public clock or presentation timestamps from this value. */
++    if ((media->presentation_preroll_audio_held
++         || media->buffering_service_active)
+         && media->playback != NULL) {
+         uint64_t buffered_us =
+             media_playback_buffered_until_us(media->playback);
+         if (buffered_us > base_us) base_us = buffered_us;
+     }
+     return psp_media_decode_clock_us(base_us, awaiting_first_frame);
+ }
