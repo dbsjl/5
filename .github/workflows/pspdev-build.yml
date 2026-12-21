@@ -1,0 +1,36 @@
+name: PSPDEV cross-build
+
+on:
+  push:
+    branches: [rvideo-dev, rutube-dev]
+  pull_request:
+    branches: [main]
+
+jobs:
+  psp-build:
+    runs-on: ubuntu-latest
+    container:
+      image: pspdev/pspdev:latest
+    steps:
+      - name: Install Python
+        run: apk add --no-cache python3 curl patch
+      - name: Checkout with pinned submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Apply bounded RuTube media compatibility fixes
+        run: patch -p1 --forward < patches/tilefinch-rutube-compat.patch
+      - name: Fetch verified PSP transport sources
+        run: sh vendor/komi-tube/vendor/tilefinch/scripts/fetch-psp-transport-deps.sh
+      - name: Cross-compile RVideo
+        env:
+          PSPDEV: /usr/local/pspdev
+          PYTHON: python3
+        run: sh scripts/build_rvideo.sh
+      - name: Upload PSP build
+        uses: actions/upload-artifact@v4
+        with:
+          name: rvideo-psp-build
+          path: vendor/komi-tube/vendor/tilefinch/build-preset-psp/rvideo/
+          if-no-files-found: error
+          retention-days: 14

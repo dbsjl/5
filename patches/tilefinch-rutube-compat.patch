@@ -1,0 +1,346 @@
+diff --git a/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h b/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
+--- a/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
++++ b/vendor/komi-tube/vendor/tilefinch/include/tilefinch/media_hls.h
+@@ -11,6 +11,9 @@
+-#define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (64u * 1024u)
++#define MEDIA_HLS_MAXIMUM_PLAYLIST_BYTES (512u * 1024u)
+ #define MEDIA_HLS_MAXIMUM_PLAYLIST_DOWNLOAD_BYTES (2u * 1024u * 1024u)
+ #define MEDIA_HLS_RETAINED_LIVE_SEGMENTS 12u
+-#define MEDIA_HLS_MAXIMUM_SEGMENTS 256u
++/* RuTube VOD playlists can contain well over 1024 short segments. Keep the
++   playlist and entry table explicitly bounded while allowing typical long
++   VOD manifests to be represented without truncating their segment index. */
++#define MEDIA_HLS_MAXIMUM_SEGMENTS 4096u
+ #define MEDIA_HLS_MAXIMUM_SEGMENT_BYTES (2u * 1024u * 1024u)
+ #define MEDIA_HLS_TRANSPORT_CHUNK_BYTES (16u * 1024u)
+diff --git a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h b/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h
+--- a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h
++++ b/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h
+@@ -1913,5 +1913,14 @@
+     PspMediaDecoderPolicy *policy)
+ {
+-    if (policy == NULL || width == 0 || height == 0
+-        || level == 0 || level > PSP_MEDIA_AVC_MAXIMUM_LEVEL)
++    /* Level 3.1 is admitted only for Baseline streams at the PSP's narrow
++       240p geometry. Its declared level ceiling is higher than 3.0, but the
++       actual 432x240 picture rate remains below Level 3.0 macroblock limits.
++       Keep every larger picture and every Main-profile Level 3.1 stream
++       rejected: those require a different decoder program or wider surfaces. */
++    bool narrow_baseline_level31 =
++        profile == PSP_MEDIA_AVC_PROFILE_BASELINE && level == 31u
++        && width <= 432u && height <= 240u;
++    if (policy == NULL || width == 0 || height == 0
++        || level == 0
++        || (level > PSP_MEDIA_AVC_MAXIMUM_LEVEL && !narrow_baseline_level31))
+         return false;
+diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c b/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c
+--- a/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c
++++ b/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c
+@@ -116,8 +116,7 @@ static bool psp_hls_redirect_url_supported(const char *value)
+ {
+     TilefinchUrl url;
+     return tilefinch_url_parse(value, &url)
+-        && (url.scheme == TILEFINCH_URL_SCHEME_HTTP
+-            || url.scheme == TILEFINCH_URL_SCHEME_HTTPS);
++        && url.scheme == TILEFINCH_URL_SCHEME_HTTPS;
+ }
+ 
+ static uint64_t psp_hls_start_sized(
+@@ -176,3 +176,3 @@
+     stream_request.redirect_url_validator =
+         psp_hls_redirect_url_supported;
+-    stream_request.redirect_same_origin_only = true;
++    stream_request.redirect_same_origin_only = true;
+
+@@ -269,78 +269,88 @@
+-static MediaHlsTransportPollResult psp_hls_poll(
+-    void *opaque, uint64_t handle, unsigned char *destination,
+-    size_t capacity, size_t *length, char *error, size_t error_size)
+-{
+-    PspMediaHlsContext *context = opaque;
+-    PspHlsRequest *request = psp_hls_request(context, handle);
+-    if (length != NULL) *length = 0;
+-    if (request == NULL) {
+-        if (context != NULL) context->last_transport_retryable = false;
+-        snprintf(error, error_size, "%s", "HLS request disappeared");
+-        return MEDIA_HLS_TRANSPORT_ERROR;
+-    }
+-    FetchBackgroundProgress progress = {0};
+-    if (!fetch_background_transport_progress(handle, &progress)) {
+-        context->last_transport_retryable = false;
+-        *request = (PspHlsRequest) {0};
+-        snprintf(error, error_size, "%s", "HLS worker lost request");
+-        return MEDIA_HLS_TRANSPORT_ERROR;
+-    }
+-    if (!request->headers_admitted) {
+-        if (!psp_hls_admit_headers(context, request, error, error_size)) {
+-            if (error != NULL && error[0] != '\0') {
+-                context->last_transport_retryable = false;
+-                (void) fetch_background_transport_cancel(
+-                    handle, "HLS response authority refused");
+-                *request = (PspHlsRequest) {0};
+-                return MEDIA_HLS_TRANSPORT_ERROR;
+-            }
+-            return MEDIA_HLS_TRANSPORT_WAIT;
+-        }
+-    }
+-    if (fetch_background_transport_take_chunk(
+-            handle, destination, capacity, length)) {
+-        request->consumed += *length;
+-        return MEDIA_HLS_TRANSPORT_CHUNK;
+-    }
+-    if (!progress.complete) return MEDIA_HLS_TRANSPORT_WAIT;
+-
+-    FetchResult *result = fetch_result_create(context->budget);
+-    if (result == NULL) {
+-        context->last_transport_retryable = false;
+-        snprintf(error, error_size, "%s", "HLS completion budget refused");
+-        return MEDIA_HLS_TRANSPORT_ERROR;
+-    }
+-    bool success = fetch_background_transport_take_fetch_result_consumed(
+-        handle, context->budget, result, request->consumed);
+-    context->last_transport_code = result->transport_code;
+-    context->last_transport_retryable = !success
+-        && (result->transport_code != 0 || result->timed_out
+-            || (result->status_code >= 200 && result->status_code < 300
+-                && result->received_body_bytes != request->consumed));
+-    if (success) {
+-        TilefinchRequestContext cookie_context = {
+-            .target_url = request->url,
+-            .initiator_url = context->document_url,
+-            .top_level_url = context->document_url,
+-            .method = "GET",
+-            .mode = context->mode,
+-            .credentials = context->credentials,
+-            .destination = TILEFINCH_DESTINATION_MEDIA
+-        };
+-        for (size_t i = 0; i < result->set_cookie_count; i++) {
+-            cookie_context.target_url = fetch_set_cookie_url(
+-                result, i, result->effective_url);
+-            (void) browser_session_cookie_set_http_context(
+-                context->session, &cookie_context, result->set_cookies[i]);
+-        }
+-    } else {
+-        snprintf(error, error_size, "HLS fetch failed: %.120s",
+-                 result->error[0] == '\0' ? "incomplete response"
+-                                          : result->error);
+-    }
+-    fetch_result_free(result);
+-    *request = (PspHlsRequest) {0};
+-    return success ? MEDIA_HLS_TRANSPORT_COMPLETE
+-                   : MEDIA_HLS_TRANSPORT_ERROR;
+-}
+-
++static MediaHlsTransportPollResult psp_hls_poll(
++    void *opaque, uint64_t handle, unsigned char *destination,
++    size_t capacity, size_t *length, char *error, size_t error_size)
++{
++    PspMediaHlsContext *context = opaque;
++    PspHlsRequest *request = psp_hls_request(context, handle);
++    if (length != NULL) *length = 0;
++    if (request == NULL) {
++        if (context != NULL) context->last_transport_retryable = false;
++        snprintf(error, error_size, "%s", "HLS request disappeared");
++        return MEDIA_HLS_TRANSPORT_ERROR;
++    }
++    FetchBackgroundProgress progress = {0};
++    if (!fetch_background_transport_progress(handle, &progress)) {
++        context->last_transport_retryable = false;
++        *request = (PspHlsRequest) {0};
++        snprintf(error, error_size, "%s", "HLS worker lost request");
++        return MEDIA_HLS_TRANSPORT_ERROR;
++    }
++    if (!request->headers_admitted) {
++        if (!psp_hls_admit_headers(context, request, error, error_size)) {
++            if (error != NULL && error[0] != '\0') {
++                context->last_transport_retryable = false;
++                (void) fetch_background_transport_cancel(
++                    handle, "HLS response authority refused");
++                *request = (PspHlsRequest) {0};
++                return MEDIA_HLS_TRANSPORT_ERROR;
++            }
++            /* A transport may fail before receiving any HTTP headers.
++               Do not wait forever for headers after its worker is complete:
++               fall through and consume the final FetchResult below. */
++            if (!progress.complete) return MEDIA_HLS_TRANSPORT_WAIT;
++        }
++    }
++    if (request->headers_admitted && fetch_background_transport_take_chunk(
++            handle, destination, capacity, length)) {
++        request->consumed += *length;
++        return MEDIA_HLS_TRANSPORT_CHUNK;
++    }
++    if (!progress.complete) return MEDIA_HLS_TRANSPORT_WAIT;
++
++    FetchResult *result = fetch_result_create(context->budget);
++    if (result == NULL) {
++        context->last_transport_retryable = false;
++        snprintf(error, error_size, "%s", "HLS completion budget refused");
++        return MEDIA_HLS_TRANSPORT_ERROR;
++    }
++    bool transport_success =
++        fetch_background_transport_take_fetch_result_consumed(
++            handle, context->budget, result, request->consumed);
++    bool success = request->headers_admitted && transport_success;
++    context->last_transport_code = result->transport_code;
++    context->last_transport_retryable = !success
++        && (result->transport_code != 0 || result->timed_out
++            || (result->status_code >= 200 && result->status_code < 300
++                && result->received_body_bytes != request->consumed));
++    if (success) {
++        TilefinchRequestContext cookie_context = {
++            .target_url = request->url,
++            .initiator_url = context->document_url,
++            .top_level_url = context->document_url,
++            .method = "GET",
++            .mode = context->mode,
++            .credentials = context->credentials,
++            .destination = TILEFINCH_DESTINATION_MEDIA
++        };
++        for (size_t i = 0; i < result->set_cookie_count; i++) {
++            cookie_context.target_url = fetch_set_cookie_url(
++                result, i, result->effective_url);
++            (void) browser_session_cookie_set_http_context(
++                context->session, &cookie_context, result->set_cookies[i]);
++        }
++    } else {
++        if (transport_success && !request->headers_admitted) {
++            snprintf(error, error_size, "%s",
++                     "HLS response completed without admitted headers");
++        } else {
++            snprintf(error, error_size, "HLS fetch failed: %.120s",
++                     result->error[0] == '\0' ? "incomplete response"
++                                              : result->error);
++        }
++    }
++    fetch_result_free(result);
++    *request = (PspHlsRequest) {0};
++    return success ? MEDIA_HLS_TRANSPORT_COMPLETE
++                   : MEDIA_HLS_TRANSPORT_ERROR;
++}
++
+diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c b/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c
+--- a/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c
++++ b/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c
+@@ -855,6 +855,6 @@
+     }
+     if (media->audio_only || media->offline_source || media->page_source
+         || media->requested_quality != BROWSER_YOUTUBE_QUALITY_360P
+-        || media->stream.height <= 240
++        || (media->stream.height != 0 && media->stream.height <= 240)
+         || media->quality_fallback_attempted
+         || psp_media_cancel_requested(media)) return false;
+
+diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c b/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
+--- a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
++++ b/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
+@@ -862,17 +862,27 @@ uint64_t psp_media_session_decode_clock_us(
+     const PspMediaSession *media, bool awaiting_first_frame)
+ {
+     if (media == NULL) return 0;
+     uint64_t base_us = media->clock_us;
+-    /* Preroll freezes the audible/presentation clock at the requested time,
+-       but video still has to walk forward from its random-access point. Use
+-       accepted-source progress to move only the private decode horizon. This
+-       is the same monotonic horizon used by the exact seek job, without
+-       allowing wall time or muted audio to leak into presentation. */
+-    if (media->presentation_preroll_audio_held
+-        && media->playback != NULL) {
++    /* Preroll and rebuffering freeze the public clock, but decoding must keep
++       extending the available runway. During ordinary A/V playback, a stalled
++       audio cursor must not strand later buffered packets behind the decode
++       horizon. Move only the private horizon; presentation timestamps and the
++       audible clock remain owned by their existing paths. */
++    if (media->playback != NULL) {
+         uint64_t buffered_us =
+             media_playback_buffered_until_us(media->playback);
+-        if (buffered_us > base_us) base_us = buffered_us;
++        if (media->presentation_preroll_audio_held
++            || media->buffering_service_active) {
++            if (buffered_us > base_us) base_us = buffered_us;
++        } else if (media->ui.playing
++                   && media_playback_has_audio(media->playback)) {
++            /* Do not decode arbitrarily far ahead of live presentation. The
++               backend still applies its own queue/surface backpressure. */
++            uint64_t ceiling_us = media->clock_us > UINT64_MAX - 500000u
++                ? UINT64_MAX : media->clock_us + 500000u;
++            if (buffered_us > ceiling_us) buffered_us = ceiling_us;
++            if (buffered_us > base_us) base_us = buffered_us;
++        }
+     }
+     return psp_media_decode_clock_us(base_us, awaiting_first_frame);
+ }
+
+diff --git a/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c b/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c
+--- a/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c
++++ b/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c
+@@ -72,5 +72,9 @@
+         if (boundary && ts->au_has_slice && i > 0) {
+             size_t cut = i;
+-            /* keep a preceding zero_byte with the start code */
+-            if (cut > 0 && b[cut - 1] == 0) { /* 4-byte start codes: emit up to cut anyway */ }
++            /* The scanner recognizes the 3-byte suffix of a 4-byte Annex-B
++               start code. Move its leading zero_byte with the next AU; if it
++               stays here, AVCC conversion counts it as part of the previous
++               NAL and the PSP firmware receives a malformed length-prefixed
++               access unit. */
++            if (cut > 0 && b[cut - 1] == 0) cut--;
+             size_t tail = n - cut;
+
+diff --git a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c b/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c
+--- a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c
++++ b/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c
+@@ -6580,6 +6580,26 @@ static bool psp_media_take_frame(void *opaque, MediaVideoFrame *frame)
+         else if (backend->frame_identity != 0)
+             backend->cadence.take_stale++;
+         else backend->cadence.take_empty++;
++#if defined(TILEFINCH_PSP_VALIDATION_LOG)
++        if ((backend->cadence.take_calls % 120u) == 0u) {
++            psp_media_log(
++                "tilefinch-media-stall: take=empty/busy clock=%lluus "
++                "audio-cursor=%lluus reading=%d free=%u "
++                "slot0=%u@%lluus slot1=%u@%lluus "
++                "batch=%u/%u timestamps=%u\n",
++                (unsigned long long) backend->presentation_clock_us,
++                (unsigned long long) backend->audio_cursor_elapsed_us,
++                backend->reading_slot,
++                psp_media_slot_free_count(
++                    backend->slots, PSP_MEDIA_SURFACE_SLOTS),
++                (unsigned) psp_media_slot_observe(&backend->slots[0]),
++                (unsigned long long) backend->slots[0].pts_us,
++                (unsigned) psp_media_slot_observe(&backend->slots[1]),
++                (unsigned long long) backend->slots[1].pts_us,
++                backend->video_picture_index, backend->video_picture_count,
++                backend->video_timestamps.count);
++        }
++#endif
+         psp_media_trace_take(
+             backend->reading_slot >= 0
+                 ? backend->slots[backend->reading_slot].identity : 0,
+@@ -6660,5 +6674,26 @@ static bool psp_media_take_frame(void *opaque, MediaVideoFrame *frame)
+            > picture->duration_us / 2u) {
+         backend->cadence.take_early++;
++#if defined(TILEFINCH_PSP_VALIDATION_LOG)
++        if ((backend->cadence.take_calls % 120u) == 0u) {
++            psp_media_log(
++                "tilefinch-media-stall: take=early clock=%lluus "
++                "picture=%lluus duration=%lluus reading=%d free=%u "
++                "slot0=%u@%lluus slot1=%u@%lluus "
++                "batch=%u/%u timestamps=%u\n",
++                (unsigned long long) backend->presentation_clock_us,
++                (unsigned long long) picture->pts_us,
++                (unsigned long long) picture->duration_us,
++                backend->reading_slot,
++                psp_media_slot_free_count(
++                    backend->slots, PSP_MEDIA_SURFACE_SLOTS),
++                (unsigned) psp_media_slot_observe(&backend->slots[0]),
++                (unsigned long long) backend->slots[0].pts_us,
++                (unsigned) psp_media_slot_observe(&backend->slots[1]),
++                (unsigned long long) backend->slots[1].pts_us,
++                backend->video_picture_index, backend->video_picture_count,
++                backend->video_timestamps.count);
++        }
++#endif
+         psp_media_trace_take(picture->identity, PSP_MEDIA_TAKE_EARLY);
+         return false;
+     }

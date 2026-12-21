@@ -1,0 +1,24 @@
+#include "vk_search.h"
+#include "vk_api.h"
+#include "tilefinch/fetch.h"
+#include <stdio.h>
+#include <string.h>
+int rv_vk_search(Budget *budget,const char *query,const char *token,
+                 RvVkSearchResult *out,char *error,size_t error_size){
+ if(error&&error_size)error[0]=0;
+ if(!budget||!out){if(error&&error_size)snprintf(error,error_size,"invalid arguments");return 0;}
+ char url[RV_VK_URL_CAPACITY];
+ if(!rv_vk_build_search_url(query,token,url,sizeof url)){if(error&&error_size)snprintf(error,error_size,"search query/token too long or empty");return 0;}
+ FetchResult *response=fetch_result_create(budget);
+ if(!response){if(error&&error_size)snprintf(error,error_size,"not enough memory");return 0;}
+ int ok=fetch_url(budget,url,512u*1024u,30000,response);
+ /* Do not print or copy url: it contains the private user access token. */
+ if(!ok||response->status_code<200||response->status_code>=300||!response->data){
+  if(error&&error_size)snprintf(error,error_size,"VK request failed (HTTP %ld): %.120s",response->status_code,response->error);
+  fetch_result_destroy(response);return 0;
+ }
+ ok=rv_vk_parse_search_json(response->data,response->length,out);
+ if(!ok&&error&&error_size)snprintf(error,error_size,"VK returned invalid or oversized JSON");
+ fetch_result_destroy(response);
+ return ok;
+}
