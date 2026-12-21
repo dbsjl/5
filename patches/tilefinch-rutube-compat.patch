@@ -257,3 +257,19 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c b/vendor/
      }
      return psp_media_decode_clock_us(base_us, awaiting_first_frame);
  }
+
+diff --git a/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c b/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c
+--- a/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c
++++ b/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c
+@@ -72,8 +72,11 @@
+         if (boundary && ts->au_has_slice && i > 0) {
+             size_t cut = i;
+-            /* keep a preceding zero_byte with the start code */
+-            if (cut > 0 && b[cut - 1] == 0) { /* 4-byte start codes: emit up to cut anyway */ }
++            /* The scanner recognizes the 3-byte suffix of a 4-byte Annex-B
++               start code. Move its leading zero_byte with the next AU; if it
++               stays here, AVCC conversion counts it as part of the previous
++               NAL and the PSP firmware receives a malformed length-prefixed
++               access unit. */
++            if (cut > 0 && b[cut - 1] == 0) cut--;
+             size_t tail = n - cut;
