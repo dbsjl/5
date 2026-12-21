@@ -261,7 +261,7 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c b/vendor/
 diff --git a/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c b/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c
 --- a/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c
 +++ b/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c
-@@ -72,8 +72,11 @@
+@@ -72,5 +72,9 @@
          if (boundary && ts->au_has_slice && i > 0) {
              size_t cut = i;
 -            /* keep a preceding zero_byte with the start code */
