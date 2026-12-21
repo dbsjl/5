@@ -50,7 +50,7 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c b/vendor/komi
      stream_request.redirect_url_validator =
          psp_hls_redirect_url_supported;
 -    stream_request.redirect_same_origin_only = true;
-+    stream_request.redirect_same_origin_only = false;
++    stream_request.redirect_same_origin_only = true;
 
 @@ -269,78 +269,88 @@
 -static MediaHlsTransportPollResult psp_hls_poll(
