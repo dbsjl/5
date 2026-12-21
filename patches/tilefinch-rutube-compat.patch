@@ -36,7 +36,7 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp_policy.h b/
 diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c b/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c
 --- a/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c
 +++ b/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c
-@@ -116,9 +116,8 @@ static bool psp_hls_redirect_url_supported(const char *value)
+@@ -116,8 +116,7 @@ static bool psp_hls_redirect_url_supported(const char *value)
  {
      TilefinchUrl url;
      return tilefinch_url_parse(value, &url)
@@ -46,7 +46,7 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_hls.c b/vendor/komi
  }
  
  static uint64_t psp_hls_start_sized(
-@@ -176,11 +175,12 @@ static uint64_t psp_hls_start_sized(
+@@ -176,10 +176,10 @@ static uint64_t psp_hls_start_sized(
      FetchRequest stream_request = authorized == NULL
          ? (FetchRequest) {0} : *authorized;
      /* The prepared request owns the page authority and cookie snapshot. The
