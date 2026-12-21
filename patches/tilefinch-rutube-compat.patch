@@ -235,6 +235,7 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c b/vendor/
 --- a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
 +++ b/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
 @@ -862,17 +862,27 @@ uint64_t psp_media_session_decode_clock_us(
+     const PspMediaSession *media, bool awaiting_first_frame)
  {
      if (media == NULL) return 0;
      uint64_t base_us = media->clock_us;
@@ -244,14 +245,16 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c b/vendor/
 -       is the same monotonic horizon used by the exact seek job, without
 -       allowing wall time or muted audio to leak into presentation. */
 -    if (media->presentation_preroll_audio_held
+-        && media->playback != NULL) {
 +    /* Preroll and rebuffering freeze the public clock, but decoding must keep
 +       extending the available runway. During ordinary A/V playback, a stalled
 +       audio cursor must not strand later buffered packets behind the decode
 +       horizon. Move only the private horizon; presentation timestamps and the
 +       audible clock remain owned by their existing paths. */
 +    if (media->playback != NULL) {
-+        uint64_t buffered_us =
-+            media_playback_buffered_until_us(media->playback);
+         uint64_t buffered_us =
+             media_playback_buffered_until_us(media->playback);
+-        if (buffered_us > base_us) base_us = buffered_us;
 +        if (media->presentation_preroll_audio_held
 +            || media->buffering_service_active) {
 +            if (buffered_us > base_us) base_us = buffered_us;
@@ -264,13 +267,7 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c b/vendor/
 +            if (buffered_us > ceiling_us) buffered_us = ceiling_us;
 +            if (buffered_us > base_us) base_us = buffered_us;
 +        }
-+    }
--        || media->buffering_service_active)
--        && media->playback != NULL) {
--        uint64_t buffered_us =
--            media_playback_buffered_until_us(media->playback);
--        if (buffered_us > base_us) base_us = buffered_us;
--    }
+     }
      return psp_media_decode_clock_us(base_us, awaiting_first_frame);
  }
 
