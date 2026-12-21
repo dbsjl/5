@@ -234,7 +234,7 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_open.c b/vendor/kom
 diff --git a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c b/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
 --- a/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
 +++ b/vendor/komi-tube/vendor/tilefinch/src/psp_media_session.c
-@@ -862,16 +862,27 @@ uint64_t psp_media_session_decode_clock_us(
+@@ -862,17 +862,26 @@ uint64_t psp_media_session_decode_clock_us(
  {
      if (media == NULL) return 0;
      uint64_t base_us = media->clock_us;
