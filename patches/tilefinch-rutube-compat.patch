@@ -273,3 +273,61 @@ diff --git a/vendor/komi-tube/vendor/tilefinch/src/swdec/swdec_ts.c b/vendor/kom
 +               access unit. */
 +            if (cut > 0 && b[cut - 1] == 0) cut--;
              size_t tail = n - cut;
+
+diff --git a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c b/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c
+--- a/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c
++++ b/vendor/komi-tube/vendor/tilefinch/src/media_backend_psp.c
+@@ -6580,6 +6580,20 @@ static bool psp_media_take_frame(void *opaque, MediaVideoFrame *frame)
+         else if (backend->frame_identity != 0)
+             backend->cadence.take_stale++;
+         else backend->cadence.take_empty++;
++#if defined(TILEFINCH_PSP_VALIDATION_LOG)
++        if ((backend->cadence.take_calls % 120u) == 0u) {
++            psp_media_log(
++                "tilefinch-media-stall: take=empty/busy clock=%lluus "
++                "audio-cursor=%lluus reading=%d free=%u "
++                "slot0=%u@%lluus slot1=%u@%lluus "
++                "batch=%u/%u timestamps=%u\n",
++                (unsigned long long) backend->presentation_clock_us,
++                (unsigned long long) backend->audio_cursor_elapsed_us,
++                backend->reading_slot,
++                psp_media_slot_free_count(
++                    backend->slots, PSP_MEDIA_SURFACE_SLOTS),
++                (unsigned) psp_media_slot_observe(&backend->slots[0]),
++                (unsigned long long) backend->slots[0].pts_us,
++                (unsigned) psp_media_slot_observe(&backend->slots[1]),
++                (unsigned long long) backend->slots[1].pts_us,
++                backend->video_picture_index, backend->video_picture_count,
++                backend->video_timestamps.count);
++        }
++#endif
+         psp_media_trace_take(
+             backend->reading_slot >= 0
+                 ? backend->slots[backend->reading_slot].identity : 0,
+@@ -6660,6 +6674,18 @@ static bool psp_media_take_frame(void *opaque, MediaVideoFrame *frame)
+            > picture->duration_us / 2u) {
+         backend->cadence.take_early++;
++#if defined(TILEFINCH_PSP_VALIDATION_LOG)
++        if ((backend->cadence.take_calls % 120u) == 0u) {
++            psp_media_log(
++                "tilefinch-media-stall: take=early clock=%lluus "
++                "picture=%lluus duration=%lluus reading=%d free=%u "
++                "slot0=%u@%lluus slot1=%u@%lluus "
++                "batch=%u/%u timestamps=%u\n",
++                (unsigned long long) backend->presentation_clock_us,
++                (unsigned long long) picture->pts_us,
++                (unsigned long long) picture->duration_us,
++                backend->reading_slot,
++                psp_media_slot_free_count(
++                    backend->slots, PSP_MEDIA_SURFACE_SLOTS),
++                (unsigned) psp_media_slot_observe(&backend->slots[0]),
++                (unsigned long long) backend->slots[0].pts_us,
++                (unsigned) psp_media_slot_observe(&backend->slots[1]),
++                (unsigned long long) backend->slots[1].pts_us,
++                backend->video_picture_index, backend->video_picture_count,
++                backend->video_timestamps.count);
++        }
++#endif
+         psp_media_trace_take(picture->identity, PSP_MEDIA_TAKE_EARLY);
+         return false;
+     }
