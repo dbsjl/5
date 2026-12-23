@@ -308,6 +308,15 @@ static bool rv_hls_layout_append(
     RvHlsLayoutBuilder *builder, const char *url,
     uint64_t range_length, uint64_t range_offset, bool has_range)
 {
+    if (builder == NULL || builder->layout == NULL || url == NULL)
+        return false;
+    if (builder->layout->count >= RV_HLS_BYTE_LAYOUT_MAX_ENTRIES) {
+        snprintf(builder->error, sizeof(builder->error),
+                 "HLS playlist exceeds %u media entries",
+                 (unsigned) RV_HLS_BYTE_LAYOUT_MAX_ENTRIES);
+        return false;
+    }
+
     uint64_t resource_length = 0;
     if (!rv_hls_resource_length(builder, url, &resource_length)) {
         snprintf(builder->error, sizeof(builder->error),
@@ -317,11 +326,18 @@ static bool rv_hls_layout_append(
     uint64_t offset = has_range ? range_offset : 0;
     uint64_t length = has_range ? range_length : resource_length;
     if (offset > resource_length || length == 0
-        || length > resource_length - offset
-        || !rv_hls_byte_layout_append(builder->layout, url,
-                                      resource_length, offset, length)) {
+        || length > resource_length - offset) {
         snprintf(builder->error, sizeof(builder->error),
-                 "invalid HLS resource byte range");
+                 "HLS byte range outside resource (offset=%llu length=%llu size=%llu)",
+                 (unsigned long long) offset,
+                 (unsigned long long) length,
+                 (unsigned long long) resource_length);
+        return false;
+    }
+    if (!rv_hls_byte_layout_append(builder->layout, url,
+                                   resource_length, offset, length)) {
+        snprintf(builder->error, sizeof(builder->error),
+                 "HLS byte layout rejected resource (URL or capacity limit)");
         return false;
     }
     return true;
