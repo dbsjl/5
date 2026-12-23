@@ -1,5 +1,6 @@
 /* FFmpeg float DSP hooks. All vector inputs follow its 16-byte alignment
  * contract. VFPU state belongs to the calling PSP thread, never to the ME. */
+#include <libavutil/attributes.h>
 #include <libavutil/float_dsp.h>
 
 static void mul(float *d, const float *a, const float *b, int n)
