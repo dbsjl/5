@@ -45,6 +45,14 @@ static void rv_hls_error(char *out, size_t size, const char *message)
         snprintf(out, size, "%s", message != NULL ? message : "HLS error");
 }
 
+static bool rv_hls_range_redirect_supported(const char *value)
+{
+    TilefinchUrl url;
+    return tilefinch_url_parse(value, &url)
+        && (url.scheme == TILEFINCH_URL_SCHEME_HTTP
+            || url.scheme == TILEFINCH_URL_SCHEME_HTTPS);
+}
+
 static bool rv_hls_prepare_request(
     RvHlsFetchContext *context, const char *url,
     const FetchRequest *transport, FetchRequest *stream_request,
@@ -71,7 +79,7 @@ static bool rv_hls_prepare_request(
     const FetchRequest *authorized = fetch_prepared_page_request(prepared);
     if (authorized == NULL) return false;
     *stream_request = *authorized;
-    stream_request->redirect_url_validator = NULL;
+    stream_request->redirect_url_validator = rv_hls_range_redirect_supported;
     stream_request->redirect_same_origin_only = true;
     stream_request->page_context = NULL;
     stream_request->content_security_policy = NULL;
@@ -364,6 +372,7 @@ bool rv_hls_tilefinch_open_vod(
         .variant = rv_hls_variant_callback
     };
 
+    int parsed = -1;
     for (unsigned depth = 0; depth < 3; depth++) {
         if (!rv_hls_playlist_fetch(
                 &fetch, active_url, playlist,
@@ -373,7 +382,7 @@ bool rv_hls_tilefinch_open_vod(
         }
         memset(&info, 0, sizeof(info));
         memset(&variant, 0, sizeof(variant));
-        int parsed = rv_hls_manifest_parse(
+        parsed = rv_hls_manifest_parse(
             playlist, playlist_length, active_url,
             &master_callbacks, &variant, &info, error, error_size);
         if (parsed < 0) goto done;
