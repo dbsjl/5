@@ -68,3 +68,9 @@ adapter. It still needs to be wrapped in RVideo's display-surface lifecycle:
 claim/release the 8888 video scanout, start/finish the GE list, and ensure
 the frame planes remain valid until GE completion. It is not yet called by
 the RVideo executable.
+
+The first PSP CI pass completed the pinned FFmpeg patch/build/install stage.
+The first decoder compile then exposed two missing upstream build definitions:
+the generated `build_diagnostics.h` and `PSP_BUILD_ID` compile definition.
+Both are now supplied by the RVideo CMake target, and a fresh CI pass is
+running against that correction.
