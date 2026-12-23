@@ -24,6 +24,14 @@ int main(void)
                                        100, 100, &total));
     assert(!rv_hls_http_range_validate(206, "bytes 100-199/99", "100",
                                        100, 100, &total));
+    assert(!rv_hls_http_range_validate(206, "bytes 100-199/100", "100",
+                                       100, 100, &total));
+    assert(!rv_hls_http_range_validate(206, "bytes 100-199/1000", "18446744073709551616",
+                                       100, 100, &total));
+    assert(!rv_hls_http_range_validate(206, "bytes 100-199/1000 ", "100",
+                                       100, 100, &total));
+    assert(!rv_hls_http_range_validate(206, "bytes +100-199/1000", "100",
+                                       100, 100, &total));
     assert(!rv_hls_http_range_validate(206, "bytes 100-199/1000, 300-399/1000",
                                        "200", 100, 100, &total));
     assert(!rv_hls_http_range_validate(206, "bytes 0-18446744073709551616/*",
