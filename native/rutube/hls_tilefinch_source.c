@@ -646,13 +646,8 @@ void rv_hls_tilefinch_source_cancel(void *opaque)
         if (id != 0)
             (void) fetch_background_transport_cancel(
                 id, "HLS byte source cancelled");
-        unsigned state = __atomic_load_n(&read->state, __ATOMIC_ACQUIRE);
-        while (state == RV_HLS_READ_QUEUED || state == RV_HLS_READ_ACTIVE) {
-            if (__atomic_compare_exchange_n(
-                    &read->state, &state, RV_HLS_READ_FAILED, false,
-                    __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
-                break;
-        }
+        /* The main-thread pump owns slot retirement; waking a blocked
+           reader here could let it reuse the slot while the pump is polling. */
     }
 }
 
@@ -669,12 +664,7 @@ void rv_hls_tilefinch_source_interrupt(void *opaque, int interrupted)
         if (id != 0)
             (void) fetch_background_transport_cancel(
                 id, "HLS byte source seek interrupt");
-        unsigned state = __atomic_load_n(&read->state, __ATOMIC_ACQUIRE);
-        while (state == RV_HLS_READ_QUEUED || state == RV_HLS_READ_ACTIVE) {
-            if (__atomic_compare_exchange_n(
-                    &read->state, &state, RV_HLS_READ_FAILED, false,
-                    __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
-                break;
-        }
+        /* The main-thread pump retires interrupted slots after its current
+           transport operation has returned. */
     }
 }
