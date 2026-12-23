@@ -204,7 +204,8 @@ int rv_hls_manifest_parse(const char *data, size_t length,
                 }
                 pending_range.offset = previous_range_end;
             }
-        } else if (strncmp(line, "#EXT-X-KEY:", 11) == 0) {
+        } else if (strncmp(line, "#EXT-X-KEY:", 11) == 0
+                   || strncmp(line, "#EXT-X-SESSION-KEY:", 19) == 0) {
             char method[32];
             if (!attribute(line, "METHOD", method, sizeof(method))
                 || strcmp(method, "NONE") != 0) {
