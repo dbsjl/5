@@ -95,6 +95,7 @@ int main(void)
         .session = (struct BrowserSession *) 1,
         .document_url = "https://rutube.ru/video/example/",
         .resource_url = "https://cdn.example/segment.ts",
+        .expected_resource_length = 100,
         .mode = TILEFINCH_REQUEST_MODE_NO_CORS,
         .credentials = TILEFINCH_CREDENTIALS_OMIT
     };
