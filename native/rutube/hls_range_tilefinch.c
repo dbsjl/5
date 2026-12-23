@@ -157,10 +157,18 @@ bool rv_hls_tilefinch_range_complete(
     const RvHlsRangeTransfer *transfer,
     const FetchResult *response, bool transport_success)
 {
-    return transport_success && transfer != NULL && response != NULL
-        && response->status_code == 206
-        && response->received_body_bytes == transfer->expected
-        && rv_hls_range_transfer_complete(transfer);
+    if (!transport_success || transfer == NULL || response == NULL
+        || response->status_code != 206
+        || response->received_body_bytes != transfer->expected
+        || !rv_hls_range_transfer_complete(transfer))
+        return false;
+    uint64_t final_resource_length = 0;
+    if (!rv_hls_http_range_validate(
+            response->status_code, response->content_range, NULL,
+            transfer->offset, transfer->expected, &final_resource_length))
+        return false;
+    return transfer->resource_length == 0
+        || final_resource_length == transfer->resource_length;
 }
 
 RvHlsTilefinchRangePoll rv_hls_tilefinch_range_poll(
