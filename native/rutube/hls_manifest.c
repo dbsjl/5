@@ -249,6 +249,11 @@ int rv_hls_manifest_parse(const char *data, size_t length,
                 set_error(error, error_size, "implicit byte range changed resource");
                 return -1;
             }
+            if (pending_range.present
+                && pending_range.offset > UINT64_MAX - pending_range.length) {
+                set_error(error, error_size, "byte range overflows resource offset");
+                return -1;
+            }
             if (callbacks != NULL && callbacks->segment != NULL
                 && !callbacks->segment(opaque, url, sequence, duration_ms,
                                        pending_range.length, pending_range.offset,
