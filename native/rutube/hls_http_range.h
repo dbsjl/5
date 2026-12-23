@@ -15,4 +15,8 @@ bool rv_hls_http_range_validate(long status_code,
                                 size_t requested_length,
                                 uint64_t *resource_length);
 
+/* Formats one bounded Range request field: "Range: bytes=first-last". */
+bool rv_hls_http_range_format(char *destination, size_t capacity,
+                              uint64_t offset, size_t length);
+
 #endif
