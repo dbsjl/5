@@ -252,7 +252,14 @@ static bool rv_hls_range_probe(
     RvHlsRangeTransfer transfer;
     unsigned char byte = 0;
     unsigned char scratch[1];
-    FetchBackgroundMediaResponse response = {0};
+    RvHlsTilefinchAuthority authority = {
+        .budget = context->budget,
+        .session = context->session,
+        .document_url = context->document_url,
+        .resource_url = url,
+        .mode = context->mode,
+        .credentials = context->credentials
+    };
     uint64_t started = sceKernelGetSystemTimeWide();
     if (!rv_hls_range_transfer_init(&transfer, 0, 1, 1)) {
         (void) fetch_background_transport_cancel(id, "invalid HLS probe");
@@ -264,8 +271,8 @@ static bool rv_hls_range_probe(
            <= RV_HLS_RANGE_TIMEOUT_US) {
         size_t received = 0;
         RvHlsTilefinchRangePoll poll = rv_hls_tilefinch_range_poll(
-            id, &transfer, &byte, sizeof(byte), scratch, sizeof(scratch),
-            &received, &response);
+            id, &authority, &transfer, &byte, sizeof(byte),
+            scratch, sizeof(scratch), &received);
         if (poll == RV_HLS_TILEFINCH_RANGE_COMPLETE) {
             complete = true;
             break;
@@ -667,10 +674,17 @@ void rv_hls_tilefinch_source_pump(RvHlsTilefinchSource *source)
                 continue;
             }
             size_t received = 0;
+            RvHlsTilefinchAuthority authority = {
+                .budget = source->budget,
+                .session = source->session,
+                .document_url = source->document_url,
+                .resource_url = read->url,
+                .mode = source->mode,
+                .credentials = source->credentials
+            };
             RvHlsTilefinchRangePoll poll = rv_hls_tilefinch_range_poll(
-                id, &read->transfer, read->destination, read->length,
-                read->scratch, sizeof(read->scratch), &received,
-                &read->response);
+                id, &authority, &read->transfer, read->destination,
+                read->length, read->scratch, sizeof(read->scratch), &received);
             if (poll == RV_HLS_TILEFINCH_RANGE_COMPLETE) {
                 unsigned completed_state =
                     (__atomic_load_n(&source->cancelled, __ATOMIC_ACQUIRE) != 0
