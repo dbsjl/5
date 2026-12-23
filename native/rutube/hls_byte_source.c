@@ -44,6 +44,7 @@ int rv_hls_virtual_source_read_at(void *opaque, int64_t offset,
         const RvHlsByteSpan *span = &source->layout->spans[slice.span_index];
         if (!source->resource.read_resource(
                 source->resource.opaque, span->url, slice.resource_offset,
+                span->resource_length,
                 (unsigned char *) destination + copied, slice.length))
             return copied == 0 ? -1 : (int) copied;
         copied += slice.length;
