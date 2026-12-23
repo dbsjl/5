@@ -639,7 +639,7 @@ void rv_hls_tilefinch_source_cancel(void *opaque)
     __atomic_store_n(&source->cancelled, 1, __ATOMIC_RELEASE);
     for (size_t i = 0; i < RV_HLS_TILEFINCH_SOURCE_REQUESTS; i++) {
         RvHlsTilefinchRead *read = &source->reads[i];
-        uint64_t id = __atomic_load_n(&read->request_id, __ATOMIC_ACQUIRE);
+        uint64_t id = rv_hls_read_request_id(read);
         if (id != 0)
             (void) fetch_background_transport_cancel(
                 id, "HLS byte source cancelled");
@@ -662,7 +662,7 @@ void rv_hls_tilefinch_source_interrupt(void *opaque, int interrupted)
     if (!interrupted) return;
     for (size_t i = 0; i < RV_HLS_TILEFINCH_SOURCE_REQUESTS; i++) {
         RvHlsTilefinchRead *read = &source->reads[i];
-        uint64_t id = __atomic_load_n(&read->request_id, __ATOMIC_ACQUIRE);
+        uint64_t id = rv_hls_read_request_id(read);
         if (id != 0)
             (void) fetch_background_transport_cancel(
                 id, "HLS byte source seek interrupt");
