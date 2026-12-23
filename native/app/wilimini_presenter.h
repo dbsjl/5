@@ -7,10 +7,6 @@
 
 #ifdef __cplusplus
 extern "C" {
-#ifdef __cplusplus
-}
-#endif
-
 #endif
 
 /* Initializes the WiliMini GE presenter for the shared RVideo display.
@@ -19,5 +15,9 @@ bool rv_wilimini_presenter_init(PspDisplay *display,
                                 PspVideoPresenter *presenter);
 /* Leaves the fullscreen-video surface and restores the page RGB565 scanout. */
 void rv_wilimini_presenter_close(void);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
