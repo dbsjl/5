@@ -10,6 +10,11 @@ set(RVIDEO_WILIMINI_FFMPEG_SOURCE "${RVIDEO_WILIMINI_BUILD}/ffmpeg-source")
 set(RVIDEO_WILIMINI_FFMPEG_BUILD "${RVIDEO_WILIMINI_BUILD}/ffmpeg-build")
 set(RVIDEO_WILIMINI_FFMPEG_PREFIX "${RVIDEO_WILIMINI_BUILD}/ffmpeg-install")
 set(RVIDEO_WILIMINI_FFMPEG_REVISION "b1a4534186ca51b0457579fc05a5739eb2cc45cd")
+set(BILI_BUILD_VERSION "rvideo-wilimini-port")
+string(TIMESTAMP BILI_BUILD_UTC "%Y-%m-%dT%H:%M:%SZ" UTC)
+file(MAKE_DIRECTORY "${RVIDEO_WILIMINI_BUILD}/generated")
+configure_file("${RVIDEO_WILIMINI_ROOT}/cmake/build_diagnostics.h.in"
+    "${RVIDEO_WILIMINI_BUILD}/generated/build_diagnostics.h" @ONLY)
 set(RVIDEO_WILIMINI_FFMPEG_SHA256 "ba1ecdb61b542ac3a1285c5cf3543b7f76d77c1f513070d6a4c7b3c977a77f18")
 
 find_program(RVIDEO_PSP_GCC psp-gcc REQUIRED)
@@ -67,6 +72,7 @@ target_compile_definitions(rvideo_wilimini_decoder PRIVATE
     PSP_SKIP_LOOP_FILTER=48 PSP_PACKED_CHROMA=1
     BILI_PPSSPP_SCE_MPEG=0 BILI_EXTENDED_FEATURES=1)
 target_include_directories(rvideo_wilimini_decoder PRIVATE
+    "${RVIDEO_WILIMINI_BUILD}/generated"
     "${RVIDEO_WILIMINI_ROOT}/platform/include"
     "${RVIDEO_WILIMINI_ROOT}/decoder/include"
     "${RVIDEO_WILIMINI_ROOT}/decoder/src"
