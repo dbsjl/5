@@ -100,6 +100,9 @@ int main(void)
     const char *encrypted =
         "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\"\n"
         "#EXTINF:4,\nsegment.ts\n";
+    const char *overflow_range =
+        "#EXTM3U\n#EXTINF:1,\n"
+        "#EXT-X-BYTERANGE:2@18446744073709551615\nsegment.mp4\n";
 
     RvHlsManifestInfo info;
     Counts counts = {0};
@@ -128,6 +131,11 @@ int main(void)
         "https://cdn.example/list.m3u8", &callbacks, &counts,
         &info, error, sizeof(error)) == -1);
     assert(strstr(error, "encrypted") != NULL);
+
+    assert(rv_hls_manifest_parse(overflow_range, strlen(overflow_range),
+        "https://cdn.example/list.m3u8", NULL, NULL,
+        &info, error, sizeof(error)) == -1);
+    assert(strstr(error, "overflows") != NULL);
 
     puts("HLS manifest parser tests passed");
     return 0;
