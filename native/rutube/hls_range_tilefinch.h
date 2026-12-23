@@ -7,6 +7,15 @@
 
 struct BrowserSession;
 
+typedef struct {
+    Budget *budget;
+    struct BrowserSession *session;
+    const char *document_url;
+    const char *resource_url;
+    TilefinchRequestMode mode;
+    TilefinchCredentialsMode credentials;
+} RvHlsTilefinchAuthority;
+
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -30,14 +39,15 @@ typedef enum {
 /* One bounded pump: at most one header publication, one body chunk, or one
  * completion retirement. scratch is caller-owned and may be reused. */
 RvHlsTilefinchRangePoll rv_hls_tilefinch_range_poll(
-    uint64_t request_id, RvHlsRangeTransfer *transfer,
-    void *destination, size_t destination_capacity,
-    unsigned char *scratch, size_t scratch_capacity,
-    size_t *length, FetchBackgroundMediaResponse *response);
+    uint64_t request_id, const RvHlsTilefinchAuthority *authority,
+    RvHlsRangeTransfer *transfer, void *destination,
+    size_t destination_capacity, unsigned char *scratch,
+    size_t scratch_capacity, size_t *length);
 
 bool rv_hls_tilefinch_range_accept_headers(
     RvHlsRangeTransfer *transfer,
-    const FetchBackgroundMediaResponse *response);
+    const RvHlsTilefinchAuthority *authority,
+    const FetchResult *response);
 
 bool rv_hls_tilefinch_range_append_chunk(
     RvHlsRangeTransfer *transfer, void *destination,
@@ -45,6 +55,6 @@ bool rv_hls_tilefinch_range_append_chunk(
 
 bool rv_hls_tilefinch_range_complete(
     const RvHlsRangeTransfer *transfer,
-    const FetchBackgroundMediaResponse *response);
+    const FetchResult *response, bool transport_success);
 
 #endif
