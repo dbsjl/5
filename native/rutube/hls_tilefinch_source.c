@@ -468,9 +468,25 @@ static RvHlsTilefinchRead *rv_hls_read_claim(RvHlsTilefinchSource *source)
     return NULL;
 }
 
+static uint64_t rv_hls_read_request_id(const RvHlsTilefinchRead *read)
+{
+    int interrupt_state = sceKernelCpuSuspendIntr();
+    uint64_t id = read->request_id;
+    sceKernelCpuResumeIntr(interrupt_state);
+    return id;
+}
+
+static void rv_hls_read_set_request_id(
+    RvHlsTilefinchRead *read, uint64_t request_id)
+{
+    int interrupt_state = sceKernelCpuSuspendIntr();
+    read->request_id = request_id;
+    sceKernelCpuResumeIntr(interrupt_state);
+}
+
 static void rv_hls_read_release(RvHlsTilefinchRead *read)
 {
-    __atomic_store_n(&read->request_id, 0, __ATOMIC_RELEASE);
+    rv_hls_read_set_request_id(read, 0);
     read->destination = NULL;
     read->length = 0;
     read->url[0] = '\0';
@@ -574,7 +590,7 @@ void rv_hls_tilefinch_source_pump(RvHlsTilefinchSource *source)
                                  __ATOMIC_RELEASE);
                 continue;
             }
-            __atomic_store_n(&read->request_id, id, __ATOMIC_RELEASE);
+            rv_hls_read_set_request_id(read, id);
             unsigned queued = RV_HLS_READ_QUEUED;
             if (!__atomic_compare_exchange_n(
                     &read->state, &queued, RV_HLS_READ_ACTIVE, false,
@@ -587,7 +603,7 @@ void rv_hls_tilefinch_source_pump(RvHlsTilefinchSource *source)
         }
 
         if (state == RV_HLS_READ_ACTIVE) {
-            uint64_t id = __atomic_load_n(&read->request_id, __ATOMIC_ACQUIRE);
+            uint64_t id = rv_hls_read_request_id(read);
             if (cancelled || id == 0) {
                 if (id != 0)
                     (void) fetch_background_transport_cancel(
