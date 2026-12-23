@@ -80,7 +80,7 @@ static bool rv_hls_prepare_request(
     if (authorized == NULL) return false;
     *stream_request = *authorized;
     stream_request->redirect_url_validator = rv_hls_range_redirect_supported;
-    stream_request->redirect_same_origin_only = true;
+    stream_request->redirect_same_origin_only = false;
     stream_request->page_context = NULL;
     stream_request->content_security_policy = NULL;
     stream_request->content_blocker = NULL;
