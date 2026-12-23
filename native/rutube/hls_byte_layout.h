@@ -5,7 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define RV_HLS_BYTE_LAYOUT_MAX_ENTRIES 256u
+/* RuTube VOD playlists can contain several hundred short media segments. */
+#define RV_HLS_BYTE_LAYOUT_MAX_ENTRIES 1024u
 #define RV_HLS_BYTE_LAYOUT_URL_CAPACITY 2048u
 
 typedef struct {
