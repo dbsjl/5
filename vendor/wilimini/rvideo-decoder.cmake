@@ -81,6 +81,8 @@ target_include_directories(rvideo_wilimini_decoder PRIVATE
     "${RVIDEO_WILIMINI_ROOT}/decoder/include"
     "${RVIDEO_WILIMINI_ROOT}/decoder/src"
     "${RVIDEO_WILIMINI_FFMPEG_SOURCE}/libavcodec"
+    "${RVIDEO_WILIMINI_FFMPEG_SOURCE}/libavutil"
+    "${RVIDEO_WILIMINI_FFMPEG_SOURCE}"
     "${RVIDEO_WILIMINI_FFMPEG_PREFIX}/include")
 target_link_libraries(rvideo_wilimini_decoder PUBLIC
     "${RVIDEO_WILIMINI_FFMPEG_PREFIX}/lib/libavformat.a"
