@@ -100,6 +100,9 @@ int main(void)
     const char *encrypted =
         "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\"\n"
         "#EXTINF:4,\nsegment.ts\n";
+    const char *encrypted_session =
+        "#EXTM3U\n#EXT-X-SESSION-KEY:METHOD=AES-128,URI=\"key.bin\"\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=900000\nvideo.m3u8\n";
     const char *overflow_range =
         "#EXTM3U\n#EXTINF:1,\n"
         "#EXT-X-BYTERANGE:2@18446744073709551615\nsegment.mp4\n";
@@ -129,6 +132,10 @@ int main(void)
 
     assert(rv_hls_manifest_parse(encrypted, strlen(encrypted),
         "https://cdn.example/list.m3u8", &callbacks, &counts,
+        &info, error, sizeof(error)) == -1);
+    assert(strstr(error, "encrypted") != NULL);
+    assert(rv_hls_manifest_parse(encrypted_session, strlen(encrypted_session),
+        "https://cdn.example/master.m3u8", &callbacks, &counts,
         &info, error, sizeof(error)) == -1);
     assert(strstr(error, "encrypted") != NULL);
 
