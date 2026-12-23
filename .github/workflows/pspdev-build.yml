@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-      - name: Apply bounded RuTube media compatibility fixes
+      - name: Test HLS manifest parser on host\n        run: |\n          cc -std=c11 -Wall -Wextra -Werror -I native/rutube -I vendor/komi-tube/vendor/tilefinch/include native/rutube/hls_manifest.c native/rutube/test_hls_manifest.c -o /tmp/rvideo-hls-test\n          /tmp/rvideo-hls-test\n      - name: Apply bounded RuTube media compatibility fixes
         run: patch -p1 --forward < patches/tilefinch-rutube-compat.patch
       - name: Fetch verified PSP transport sources
         run: sh vendor/komi-tube/vendor/tilefinch/scripts/fetch-psp-transport-deps.sh
