@@ -105,6 +105,8 @@ static bool rv_hls_result_header(
     }
     if (total > sizeof(result->response_headers))
         return false;
+    if (total != 0 && result->response_headers[total - 1] == '\0')
+        total--;
 
     size_t name_length = strlen(name);
     const char *cursor = result->response_headers;
