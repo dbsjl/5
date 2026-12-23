@@ -29,6 +29,8 @@ typedef struct {
 } RvHlsByteSlice;
 
 void rv_hls_byte_layout_init(RvHlsByteLayout *layout);
+/* Validates the complete bounded layout before it is shared with readers. */
+bool rv_hls_byte_layout_is_valid(const RvHlsByteLayout *layout);
 /* Appends a known byte range from a resource. A zero resource_length means
  * the whole resource; resource_offset must then be zero. */
 bool rv_hls_byte_layout_append(RvHlsByteLayout *layout, const char *url,
