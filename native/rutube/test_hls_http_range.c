@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 int main(void)
 {
@@ -32,6 +33,12 @@ int main(void)
         "bytes 0-18446744073709551615/*", NULL, 0, 1, &total));
     assert(!rv_hls_http_range_validate(206, "bytes 0-99/100", "100",
                                        UINT64_MAX, 1, &total));
+
+    char header[64];
+    assert(rv_hls_http_range_format(header, sizeof(header), 100, 100));
+    assert(strcmp(header, "Range: bytes=100-199") == 0);
+    assert(!rv_hls_http_range_format(header, sizeof(header), UINT64_MAX, 2));
+    assert(!rv_hls_http_range_format(header, 4, 0, 1));
     puts("HLS HTTP range validation tests passed");
     return 0;
 }
