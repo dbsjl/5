@@ -63,6 +63,6 @@ void rv_hls_virtual_source_cancel(void *opaque)
 
 int64_t rv_hls_virtual_source_size(const RvHlsVirtualSource *source)
 {
-    if (source == NULL || source->layout.size > INT64_MAX) return -1;
+    if (source == NULL || source->layout == NULL || source->layout->size > INT64_MAX) return -1;
     return (int64_t) source->layout.size;
 }
