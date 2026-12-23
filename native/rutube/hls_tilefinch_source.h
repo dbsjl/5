@@ -27,7 +27,6 @@ typedef struct {
     size_t length;
     void *destination;
     RvHlsRangeTransfer transfer;
-    FetchBackgroundMediaResponse response;
     unsigned char scratch[RV_HLS_TILEFINCH_SOURCE_CHUNK_BYTES];
 } RvHlsTilefinchRead;
 
