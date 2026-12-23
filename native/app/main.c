@@ -14,6 +14,7 @@
 #include "tilefinch/request_context.h"
 #include "tilefinch/psp_media_session.h"
 #include "tilefinch/fetch.h"
+#include "tilefinch/user_agent.h"
 #include "tilefinch/psp_media_hls.h"
 #include "hls_tilefinch_source.h"
 #include "hls_byte_source.h"
