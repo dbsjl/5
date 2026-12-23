@@ -46,10 +46,11 @@ they continue the same resource.
    eviction, and RuTube request-header/cookie propagation.
 4. Implement the `PspVideoSource` adapter and connect it to
    `psp_video_play()` in `play_video()`.
-5. Wrap `GeYuvRenderer` in RVideo's display lifecycle:
-   enter/leave `psp_display_video_begin/end`, own the GU list, wait for GE
-   completion before returning decoded plane memory, and restore the page
-   surface on every exit path.
+5. Connect the new `native/app/wilimini_presenter.cpp` bridge to
+   `psp_video_play()`. It owns the GU list, waits for GE completion before
+   returning decoded plane memory, publishes through the shared display
+   service, and exposes an idempotent close function that restores RGB565.
+   The bridge is compiled into RVideo but is not called by `play_video()` yet.
 6. Connect player controls, status, audio, seek, and cancellation to the
    existing UI lifecycle.
 7. Build and inspect the final EBOOT, then validate on PSP-3004.
