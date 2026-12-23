@@ -49,16 +49,22 @@ uint64_t rv_hls_tilefinch_enqueue_range(
         .credentials = credentials,
         .destination = TILEFINCH_DESTINATION_MEDIA
     };
-    FetchPreparedPageRequest prepared;
+    FetchPreparedPageRequest *prepared = budget_malloc_category(
+        budget, BUDGET_CATEGORY_NAVIGATION, sizeof(*prepared));
+    if (prepared == NULL) return 0;
     FetchRequestValidationError validation_error;
     if (!fetch_prepare_page_request_context(
             &authority, document_url, NULL, session, NULL,
-            content_blocker, &transport, &prepared,
-            &validation_error))
+            content_blocker, &transport, prepared, &validation_error)) {
+        budget_free(budget, prepared);
         return 0;
+    }
 
-    const FetchRequest *authorized = fetch_prepared_page_request(&prepared);
-    if (authorized == NULL) return 0;
+    const FetchRequest *authorized = fetch_prepared_page_request(prepared);
+    if (authorized == NULL) {
+        budget_free(budget, prepared);
+        return 0;
+    }
     FetchRequest stream_request = *authorized;
     /* Keep the range field owned by this stack frame until enqueue copies the
        request. The worker receives the prepared authority and same-origin
@@ -73,9 +79,12 @@ uint64_t rv_hls_tilefinch_enqueue_range(
     stream_request.cookie_context = NULL;
     stream_request.prepared_page_version = 0;
 
-    return fetch_background_transport_enqueue_media_stream_sized_diagnosed(
-        resource_url, &stream_request, maximum_response_bytes, 30000,
-        publication_bytes, status);
+    uint64_t request_id =
+        fetch_background_transport_enqueue_media_stream_sized_diagnosed(
+            resource_url, &stream_request, maximum_response_bytes, 30000,
+            publication_bytes, status);
+    budget_free(budget, prepared);
+    return request_id;
 }
 
 
