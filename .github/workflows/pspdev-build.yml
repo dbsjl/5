@@ -2,9 +2,9 @@ name: PSPDEV cross-build
 
 on:
   push:
-    branches: [rvideo-dev, rutube-dev]
+    branches: [rvideo-dev, rutube-dev, wilimini-player-port]
   pull_request:
-    branches: [main]
+    branches: [main, rutube-dev]
 
 jobs:
   psp-build:
@@ -12,12 +12,40 @@ jobs:
     container:
       image: pspdev/pspdev:latest
     steps:
-      - name: Install Python
-        run: apk add --no-cache python3 curl patch
+      - name: Install host and Python tools
+        run: apk add --no-cache python3 curl patch build-base
       - name: Checkout with pinned submodules
         uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Test HLS manifest parser on host
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I native/rutube -I vendor/komi-tube/vendor/tilefinch/include native/rutube/hls_manifest.c native/rutube/test_hls_manifest.c -o /tmp/rvideo-hls-test
+          /tmp/rvideo-hls-test
+      - name: Test HLS virtual byte layout on host
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I native/rutube native/rutube/hls_byte_layout.c native/rutube/test_hls_byte_layout.c -o /tmp/rvideo-hls-layout-test
+          /tmp/rvideo-hls-layout-test
+      - name: Test HLS virtual byte source on host
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I native/rutube native/rutube/hls_byte_layout.c native/rutube/hls_byte_source.c native/rutube/test_hls_byte_source.c -o /tmp/rvideo-hls-source-test
+          /tmp/rvideo-hls-source-test
+      - name: Test HLS HTTP range validation on host
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I native/rutube native/rutube/hls_http_range.c native/rutube/test_hls_http_range.c -o /tmp/rvideo-hls-range-test
+          /tmp/rvideo-hls-range-test
+      - name: Test HLS Range request configuration on host
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I native/rutube -I vendor/komi-tube/vendor/tilefinch/include native/rutube/hls_http_range.c native/rutube/hls_range_request.c native/rutube/test_hls_range_request.c -o /tmp/rvideo-hls-request-test
+          /tmp/rvideo-hls-request-test
+      - name: Test Tilefinch HLS Range streaming pump on host
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -Wl,--gc-sections -I native/rutube -I vendor/komi-tube/vendor/tilefinch/include native/rutube/hls_http_range.c native/rutube/hls_range_transfer.c native/rutube/hls_range_tilefinch.c native/rutube/test_hls_range_tilefinch.c -o /tmp/rvideo-hls-range-pump-test
+          /tmp/rvideo-hls-range-pump-test
+      - name: Test HLS range transfer state on host
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I native/rutube native/rutube/hls_http_range.c native/rutube/hls_range_transfer.c native/rutube/test_hls_range_transfer.c -o /tmp/rvideo-hls-transfer-test
+          /tmp/rvideo-hls-transfer-test
       - name: Apply bounded RuTube media compatibility fixes
         run: patch -p1 --forward < patches/tilefinch-rutube-compat.patch
       - name: Fetch verified PSP transport sources
