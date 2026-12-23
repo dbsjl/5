@@ -100,6 +100,7 @@ rvideo_program(rvideo "RVideo — RuTube"
         "${RVIDEO_RUTUBE_DIR}/hls_http_range.c"
         "${RVIDEO_RUTUBE_DIR}/hls_range_transfer.c"
         "${RVIDEO_RUTUBE_DIR}/hls_range_request.c"
+        "${RVIDEO_RUTUBE_DIR}/hls_range_tilefinch.c"
     FILES
         "fonts/TilefinchSans-Regular.ttf=${CMAKE_CURRENT_SOURCE_DIR}/fonts/TilefinchSans-Regular.ttf"
         "fonts/LICENSE-TilefinchSans.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-TilefinchSans.txt"
