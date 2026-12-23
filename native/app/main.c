@@ -253,6 +253,7 @@ static void play_video(const RvRutubeVideo *video)
 
     g_video_cancel_requested = 0;
     PspVideoOptions options = {
+        .log_root = ".",
         .source = &source,
         .start_ms = 0,
         .buffer_frames = 4,
