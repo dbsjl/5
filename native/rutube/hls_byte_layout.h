@@ -11,6 +11,7 @@
 typedef struct {
     char url[RV_HLS_BYTE_LAYOUT_URL_CAPACITY];
     uint64_t resource_offset;
+    uint64_t resource_length;
     uint64_t length;
     uint64_t virtual_offset;
 } RvHlsByteSpan;
