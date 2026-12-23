@@ -42,6 +42,14 @@ static uint32_t button_ok = PSP_CTRL_CIRCLE;
 static uint32_t button_back = PSP_CTRL_CROSS;
 static bool media_transport_ready;
 
+/* WiliMini's profile helper queries the PSP-1000 vs Slim memory model
+ * through the optional CFW KU bridge. RVideo targets PSP-3004 (Slim), so
+ * provide the known model value without requiring a custom firmware import. */
+int kuKernelGetModel(void)
+{
+    return 1;
+}
+
 static void input_update(void)
 {
     SceCtrlData pad;
