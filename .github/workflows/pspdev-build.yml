@@ -2,9 +2,9 @@ name: PSPDEV cross-build
 
 on:
   push:
-    branches: [rvideo-dev, rutube-dev]
+    branches: [rvideo-dev, rutube-dev, wilimini-player-port]
   pull_request:
-    branches: [main]
+    branches: [main, rutube-dev]
 
 jobs:
   psp-build:
