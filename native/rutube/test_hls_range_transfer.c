@@ -22,6 +22,13 @@ int main(void)
     assert(rv_hls_range_transfer_complete(&transfer));
     assert(memcmp(output, "\1\2\3\4\5\6\7", 7) == 0);
 
+    /* A duplicate header publication makes the response ambiguous and
+       permanently closes the transfer before more body bytes are accepted. */
+    assert(!rv_hls_range_transfer_headers(
+        &transfer, 206, "bytes 20-26/100", "7"));
+    assert(transfer.failed);
+    assert(!rv_hls_range_transfer_complete(&transfer));
+
     assert(rv_hls_range_transfer_init(&transfer, 0, 4, sizeof(output)));
     assert(!rv_hls_range_transfer_headers(&transfer, 200, NULL, "4"));
     assert(transfer.failed);
