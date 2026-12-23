@@ -30,8 +30,13 @@ bool rv_hls_range_transfer_headers(RvHlsRangeTransfer *transfer,
                                    const char *content_range,
                                    const char *content_length)
 {
-    if (transfer == NULL || transfer->failed || transfer->headers_validated)
+    if (transfer == NULL || transfer->failed) return false;
+    /* A second header publication for one request is ambiguous. Fail the
+       transfer closed rather than leaving the first response admissible. */
+    if (transfer->headers_validated) {
+        transfer->failed = true;
         return false;
+    }
     uint64_t resource_length = 0;
     if (!rv_hls_http_range_validate(status_code, content_range, content_length,
                                     transfer->offset, transfer->expected,
