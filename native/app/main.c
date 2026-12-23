@@ -197,11 +197,14 @@ static void play_video(const RvRutubeVideo *video)
              "https://rutube.ru/video/%s/", video->id);
     komi_result("rutube HLS manifest loading started");
     draw_notice("Подготавливаем HLS…", video->title);
-    if (!rv_hls_tilefinch_open_vod(
+    komi_set_watchdog_seconds(300);
+    bool hls_ready = rv_hls_tilefinch_open_vod(
             &komi.budget, &komi.session, TILEFINCH_BROWSER_USER_AGENT,
             document_url, hls_url, TILEFINCH_REQUEST_MODE_NO_CORS,
             TILEFINCH_CREDENTIALS_OMIT, &g_hls_layout, &duration_ms,
-            error, sizeof(error))) {
+            error, sizeof(error));
+    komi_set_watchdog_seconds(90);
+    if (!hls_ready) {
         message(error[0] ? error : "Не удалось подготовить HLS");
         komi_result("rutube HLS manifest failed: %s", notice);
         memset(hls_url, 0, sizeof(hls_url));
