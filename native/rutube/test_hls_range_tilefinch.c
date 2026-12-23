@@ -29,7 +29,8 @@ bool fetch_background_transport_take_headers(uint64_t id, FetchResult *r)
     if (headers_taken) return false;
     headers_taken = true;
     r->status_code = 206;
-    strcpy(r->content_range, "bytes 10-13/100");
+    strcpy(r->response_headers, "Content-Range: bytes 10-13/100\r\n");
+    r->response_headers_length = strlen(r->response_headers);
     return true;
 }
 bool fetch_resource_grant_create(
@@ -69,7 +70,8 @@ bool fetch_background_transport_take_fetch_result_consumed(
     final_taken = true;
     result->status_code = 206;
     result->received_body_bytes = 4;
-    strcpy(result->content_range, "bytes 10-13/100");
+    strcpy(result->response_headers, "Content-Range: bytes 10-13/100\r\n");
+    result->response_headers_length = strlen(result->response_headers);
     return true;
 }
 bool browser_session_cookie_set_http_context(
