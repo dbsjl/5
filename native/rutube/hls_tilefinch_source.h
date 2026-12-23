@@ -12,6 +12,7 @@
 
 typedef enum {
     RV_HLS_READ_FREE = 0,
+    RV_HLS_READ_FILLING,
     RV_HLS_READ_QUEUED,
     RV_HLS_READ_ACTIVE,
     RV_HLS_READ_DONE,
