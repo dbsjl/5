@@ -5,8 +5,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* RuTube VOD playlists can contain several hundred short media segments. */
-#define RV_HLS_BYTE_LAYOUT_MAX_ENTRIES 1024u
+/* Keep the VOD index bounded for PSP RAM while accepting long RuTube playlists.
+ * Each entry is about 2 KiB; 2048 entries reserve roughly 4 MiB. */
+#define RV_HLS_BYTE_LAYOUT_MAX_ENTRIES 2048u
 #define RV_HLS_BYTE_LAYOUT_URL_CAPACITY 2048u
 
 typedef struct {
