@@ -46,7 +46,7 @@ int main(void)
     corrupted.spans[0].length = 0;
     assert(!rv_hls_byte_layout_is_valid(&corrupted));
     corrupted = layout;
-    corrupted.spans[0].url[0] = '\\0';
+    corrupted.spans[0].url[0] = '\0';
     assert(!rv_hls_byte_layout_is_valid(&corrupted));
     corrupted = layout;
     memset(corrupted.spans[0].url, 'x', sizeof(corrupted.spans[0].url));
