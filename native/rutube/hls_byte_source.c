@@ -16,7 +16,7 @@ bool rv_hls_virtual_source_init(RvHlsVirtualSource *source,
     if (source == NULL || !rv_hls_byte_layout_is_valid(layout)
         || resource == NULL || resource->read_resource == NULL) return false;
     memset(source, 0, sizeof(*source));
-    source->layout = *layout;
+    source->layout = layout;
     source->resource = *resource;
     return true;
 }
@@ -31,14 +31,14 @@ int rv_hls_virtual_source_read_at(void *opaque, int64_t offset,
     if (rv_hls_source_cancelled(source)) return -1;
 
     uint64_t position = (uint64_t) offset;
-    if (position >= source->layout.size) return 0;
+    if (position >= source->layout->size) return 0;
     size_t wanted = (uint64_t) bytes > source->layout.size - position
         ? (size_t) (source->layout.size - position) : (size_t) bytes;
     size_t copied = 0;
     while (copied < wanted) {
         RvHlsByteSlice slice;
         if (rv_hls_source_cancelled(source)
-            || !rv_hls_byte_layout_map(&source->layout, position + copied,
+            || !rv_hls_byte_layout_map(source->layout, position + copied,
                                        wanted - copied, &slice)
             || slice.length == 0) return copied == 0 ? -1 : (int) copied;
         const RvHlsByteSpan *span = &source->layout.spans[slice.span_index];
