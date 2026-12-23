@@ -3,6 +3,7 @@
 
 #include "hls_http_range.h"
 #include "tilefinch/url.h"
+#include "tilefinch/session.h"
 
 #include <string.h>
 
@@ -127,6 +128,28 @@ bool rv_hls_tilefinch_range_append_chunk(
         transfer, destination, chunk, length);
 }
 
+static void rv_hls_range_apply_cookies(
+    const RvHlsTilefinchAuthority *authority, FetchResult *result)
+{
+    if (authority == NULL || authority->session == NULL || result == NULL)
+        return;
+    TilefinchRequestContext cookie_context = {
+        .target_url = authority->resource_url,
+        .initiator_url = authority->document_url,
+        .top_level_url = authority->document_url,
+        .method = "GET",
+        .mode = authority->mode,
+        .credentials = authority->credentials,
+        .destination = TILEFINCH_DESTINATION_MEDIA
+    };
+    for (size_t i = 0; i < result->set_cookie_count; i++) {
+        cookie_context.target_url = fetch_set_cookie_url(
+            result, i, result->effective_url);
+        (void) browser_session_cookie_set_http_context(
+            authority->session, &cookie_context, result->set_cookies[i]);
+    }
+}
+
 bool rv_hls_tilefinch_range_complete(
     const RvHlsRangeTransfer *transfer,
     const FetchResult *response, bool transport_success)
@@ -218,6 +241,7 @@ RvHlsTilefinchRangePoll rv_hls_tilefinch_range_poll(
     }
     bool success = fetch_background_transport_take_fetch_result_consumed(
         request_id, authority->budget, result, transfer->received);
+    if (success) rv_hls_range_apply_cookies(authority, result);
     bool complete = rv_hls_tilefinch_range_complete(
         transfer, result, success);
     fetch_result_free(result);
