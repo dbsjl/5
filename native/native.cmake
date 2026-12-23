@@ -100,6 +100,7 @@ rvideo_program(rvideo "RVideo — RuTube"
         "${KOMI_NATIVE_DIR}/app/osk.c"
         "${RVIDEO_RUTUBE_DIR}/rutube.c"
         "${RVIDEO_RUTUBE_DIR}/hls_manifest.c"
+        "${RVIDEO_RUTUBE_DIR}/hls_byte_layout.c"
     FILES
         "fonts/TilefinchSans-Regular.ttf=${CMAKE_CURRENT_SOURCE_DIR}/fonts/TilefinchSans-Regular.ttf"
         "fonts/LICENSE-TilefinchSans.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-TilefinchSans.txt"
