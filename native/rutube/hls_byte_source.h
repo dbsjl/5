@@ -20,7 +20,8 @@ typedef struct {
 typedef struct {
     RvHlsByteLayout layout;
     RvHlsByteSource resource;
-    bool cancelled;
+    /* Accessed atomically: cancel may be called from another PSP thread. */
+    int cancelled;
 } RvHlsVirtualSource;
 
 bool rv_hls_virtual_source_init(RvHlsVirtualSource *source,
