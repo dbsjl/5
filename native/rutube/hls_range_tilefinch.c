@@ -98,9 +98,11 @@ static bool rv_hls_result_header(
         return false;
     destination[0] = '\0';
     size_t total = result->response_headers_length;
-    if (total == 0)
-        total = strnlen(result->response_headers,
-                        sizeof(result->response_headers));
+    if (total == 0) {
+        while (total < sizeof(result->response_headers)
+               && result->response_headers[total] != '\0')
+            total++;
+    }
     if (total > sizeof(result->response_headers))
         return false;
 
