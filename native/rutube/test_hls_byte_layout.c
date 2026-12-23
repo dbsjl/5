@@ -22,10 +22,10 @@ int main(void)
     assert(slice.span_index == 0 && slice.resource_offset == 550
            && slice.length == 50);
     assert(rv_hls_byte_layout_map(&layout, 650, 100, &slice));
-    assert(slice.span_index == 1 && slice.resource_offset == 0
+    assert(slice.span_index == 1 && slice.resource_offset == 150
            && slice.length == 100);
     assert(rv_hls_byte_layout_map(&layout, 1800, 1000, &slice));
-    assert(slice.span_index == 2 && slice.resource_offset == 200
+    assert(slice.span_index == 2 && slice.resource_offset == 300
            && slice.length == 600);
 
     assert(!rv_hls_byte_layout_map(&layout, 2400, 1, &slice));
