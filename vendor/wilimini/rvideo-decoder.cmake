@@ -1,7 +1,6 @@
-# Optional WiliMini decoder build for RVideo.
-# First milestone: compile the SC-only fallback against WiliMini's exact patched
-# FFmpeg. The ME bridge and RuTube byte-source/presenter adapters are separate
-# integration stages; this target is not enabled as the playback backend yet.
+# WiliMini decoder build used by the RVideo playback path.
+# This PSP configuration uses the SC-only H.264/AAC fallback (PSP_ME_PIPELINE=0);
+# the app supplies its HLS byte source and GE YUV presenter at runtime.
 include(ExternalProject)
 
 set(RVIDEO_WILIMINI_ROOT "${CMAKE_CURRENT_LIST_DIR}")
