@@ -12,6 +12,7 @@ typedef struct {
     uint64_t length;
     uint64_t offset;
     bool present;
+    bool explicit_offset;
 } ByteRange;
 
 static void set_error(char *out, size_t size, const char *message)
@@ -43,6 +44,7 @@ static bool parse_range(const char *s, ByteRange *range)
     unsigned long long length = strtoull(s, &end, 10);
     if (end != digits || length == 0) return false;
     uint64_t offset = 0;
+    range->explicit_offset = *end == '@';
     if (*end == '@') {
         uint64_t parsed;
         if (!parse_u64(end + 1, &parsed)) return false;
@@ -230,7 +232,7 @@ int rv_hls_manifest_parse(const char *data, size_t length,
                 set_error(error, error_size, "invalid media segment URI");
                 return -1;
             }
-            if (pending_range.present && strchr(line, '@') == NULL
+            if (pending_range.present && !pending_range.explicit_offset
                 && (!previous_range_valid || strcmp(url, previous_range_url) != 0)) {
                 set_error(error, error_size, "implicit byte range changed resource");
                 return -1;
