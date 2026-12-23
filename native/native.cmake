@@ -94,6 +94,7 @@ endfunction()
 rvideo_program(rvideo "RVideo — RuTube"
     SOURCES
         "${RVIDEO_APP_DIR}/main.c"
+        "${RVIDEO_APP_DIR}/wilimini_presenter.cpp"
         "${RVIDEO_APP_DIR}/psp_timespec_get.c"
         "${RVIDEO_APP_DIR}/ui.c"
         "${KOMI_NATIVE_DIR}/app/osk.c"
