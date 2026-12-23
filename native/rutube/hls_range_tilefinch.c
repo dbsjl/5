@@ -116,8 +116,11 @@ bool rv_hls_tilefinch_range_accept_headers(
             true, false, &grant, &denied))
         return false;
 
-    return rv_hls_range_transfer_headers(
-        transfer, response->status_code, response->content_range, NULL);
+    if (!rv_hls_range_transfer_headers(
+            transfer, response->status_code, response->content_range, NULL))
+        return false;
+    return authority->expected_resource_length == 0
+        || transfer->resource_length == authority->expected_resource_length;
 }
 
 bool rv_hls_tilefinch_range_append_chunk(
