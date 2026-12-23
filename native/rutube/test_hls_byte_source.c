@@ -4,12 +4,20 @@
 #include <stdio.h>
 #include <string.h>
 
-typedef struct { unsigned calls; bool cancelled; bool fail_segment; } Fake;
+typedef struct {
+    unsigned calls;
+    bool cancelled;
+    bool fail_segment;
+    bool cancel_during_read;
+    RvHlsVirtualSource *source;
+} Fake;
 static bool read_fake(void *opaque, const char *url, uint64_t offset,
                       void *dst, size_t length)
 {
     Fake *fake = opaque;
     fake->calls++;
+    if (fake->cancel_during_read)
+        rv_hls_virtual_source_cancel(fake->source);
     if (fake->fail_segment && strcmp(url, "seg1") == 0) return false;
     unsigned char seed = (unsigned char) url[strlen(url) - 1];
     for (size_t i = 0; i < length; i++)
@@ -50,6 +58,21 @@ int main(void)
     rv_hls_virtual_source_cancel(&source);
     assert(fake.cancelled);
     assert(rv_hls_virtual_source_read_at(&source, 0, bytes, 1) == -1);
+
+    /* Cancellation may arrive while a resource callback is in flight. The
+       completed prefix is returned, and no subsequent span is requested. */
+    RvHlsVirtualSource cancelling_source;
+    Fake cancelling_fake = {.cancel_during_read = true,
+                            .source = &cancelling_source};
+    RvHlsByteSource cancelling_resource = {
+        &cancelling_fake, read_fake, cancel_fake
+    };
+    assert(rv_hls_virtual_source_init(
+        &cancelling_source, &layout, &cancelling_resource));
+    assert(rv_hls_virtual_source_read_at(
+        &cancelling_source, 0, bytes, 9) == 4);
+    assert(cancelling_fake.cancelled);
+    assert(cancelling_fake.calls == 1);
     puts("HLS virtual byte source tests passed");
     return 0;
 }
