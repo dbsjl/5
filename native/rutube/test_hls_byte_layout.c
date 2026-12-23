@@ -28,6 +28,20 @@ int main(void)
     assert(slice.span_index == 2 && slice.resource_offset == 300
            && slice.length == 600);
 
+    assert(rv_hls_byte_layout_is_valid(&layout));
+    RvHlsByteLayout corrupted = layout;
+    corrupted.spans[1].virtual_offset++;
+    assert(!rv_hls_byte_layout_is_valid(&corrupted));
+    assert(!rv_hls_byte_layout_map(&corrupted, 650, 1, &slice));
+    corrupted = layout;
+    corrupted.spans[0].resource_offset = UINT64_MAX;
+    assert(!rv_hls_byte_layout_is_valid(&corrupted));
+    corrupted = layout;
+    corrupted.size++;
+    assert(!rv_hls_byte_layout_is_valid(&corrupted));
+    corrupted = layout;
+    corrupted.count = RV_HLS_BYTE_LAYOUT_MAX_ENTRIES + 1u;
+    assert(!rv_hls_byte_layout_is_valid(&corrupted));
     assert(!rv_hls_byte_layout_map(&layout, 2400, 1, &slice));
     assert(!rv_hls_byte_layout_map(&layout, 0, 0, &slice));
     assert(!rv_hls_byte_layout_append(&layout, "https://cdn.test/bad",
