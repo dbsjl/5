@@ -32,7 +32,7 @@ int rv_hls_virtual_source_read_at(void *opaque, int64_t offset,
 
     uint64_t position = (uint64_t) offset;
     if (position >= source->layout->size) return 0;
-    size_t wanted = (uint64_t) bytes > source->layout.size - position
+    size_t wanted = (uint64_t) bytes > source->layout->size - position
         ? (size_t) (source->layout.size - position) : (size_t) bytes;
     size_t copied = 0;
     while (copied < wanted) {
@@ -41,7 +41,7 @@ int rv_hls_virtual_source_read_at(void *opaque, int64_t offset,
             || !rv_hls_byte_layout_map(source->layout, position + copied,
                                        wanted - copied, &slice)
             || slice.length == 0) return copied == 0 ? -1 : (int) copied;
-        const RvHlsByteSpan *span = &source->layout.spans[slice.span_index];
+        const RvHlsByteSpan *span = &source->layout->spans[slice.span_index];
         if (!source->resource.read_resource(
                 source->resource.opaque, span->url, slice.resource_offset,
                 (unsigned char *) destination + copied, slice.length))
