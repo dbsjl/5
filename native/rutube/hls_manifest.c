@@ -136,7 +136,12 @@ int rv_hls_manifest_parse(const char *data, size_t length,
         }
         if (at < length && data[at] == '\n') ++at;
         line[n] = '\0';
-        if (n == 0) continue;
+        size_t first = 0;
+        while (line[first] == ' ' || line[first] == '\t') ++first;
+        while (n > first && (line[n - 1] == ' ' || line[n - 1] == '\t'))
+            line[--n] = '\0';
+        if (first != 0) memmove(line, line + first, n - first + 1);
+        if (n == first) continue;
 
         if (expect_variant_uri && line[0] != '#') {
             char url[RV_HLS_URL_CAPACITY];
@@ -198,6 +203,13 @@ int rv_hls_manifest_parse(const char *data, size_t length,
                     return -1;
                 }
                 pending_range.offset = previous_range_end;
+            }
+        } else if (strncmp(line, "#EXT-X-KEY:", 11) == 0) {
+            char method[32];
+            if (!attribute(line, "METHOD", method, sizeof(method))
+                || strcmp(method, "NONE") != 0) {
+                set_error(error, error_size, "encrypted HLS is not supported");
+                return -1;
             }
         } else if (strncmp(line, "#EXT-X-MAP:", 11) == 0) {
             char uri[RV_HLS_LINE_CAPACITY];
