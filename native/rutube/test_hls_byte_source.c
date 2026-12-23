@@ -50,6 +50,19 @@ int main(void)
     invalid_layout.spans[0].url[0] = '\0';
     assert(!rv_hls_virtual_source_init(
         &invalid_source, &invalid_layout, &resource));
+    invalid_layout = layout;
+    invalid_layout.size++;
+    assert(!rv_hls_virtual_source_init(
+        &invalid_source, &invalid_layout, &resource));
+    invalid_layout = layout;
+    invalid_layout.count = RV_HLS_BYTE_LAYOUT_MAX_ENTRIES + 1u;
+    assert(!rv_hls_virtual_source_init(
+        &invalid_source, &invalid_layout, &resource));
+    invalid_layout = layout;
+    memset(invalid_layout.spans[0].url, 'x',
+           sizeof(invalid_layout.spans[0].url));
+    assert(!rv_hls_virtual_source_init(
+        &invalid_source, &invalid_layout, &resource));
     assert(rv_hls_virtual_source_read_at(&source, 2, bytes, 6) == 6);
     assert(fake.calls == 2);
     assert(bytes[0] == (unsigned char) ('0' + 2));
