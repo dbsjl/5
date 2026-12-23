@@ -19,6 +19,21 @@ uint64_t rv_hls_tilefinch_enqueue_range(
     FetchBackgroundEnqueueStatus *status);
 
 /* Validates final response headers and body chunks against the requested range. */
+typedef enum {
+    RV_HLS_TILEFINCH_RANGE_WAIT = 0,
+    RV_HLS_TILEFINCH_RANGE_CHUNK,
+    RV_HLS_TILEFINCH_RANGE_COMPLETE,
+    RV_HLS_TILEFINCH_RANGE_ERROR
+} RvHlsTilefinchRangePoll;
+
+/* One bounded pump: at most one header publication, one body chunk, or one
+ * completion retirement. scratch is caller-owned and may be reused. */
+RvHlsTilefinchRangePoll rv_hls_tilefinch_range_poll(
+    uint64_t request_id, RvHlsRangeTransfer *transfer,
+    void *destination, size_t destination_capacity,
+    unsigned char *scratch, size_t scratch_capacity,
+    size_t *length, FetchBackgroundMediaResponse *response);
+
 bool rv_hls_tilefinch_range_accept_headers(
     RvHlsRangeTransfer *transfer,
     const FetchBackgroundMediaResponse *response);
