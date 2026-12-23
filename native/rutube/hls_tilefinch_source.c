@@ -142,6 +142,8 @@ static bool rv_hls_playlist_fetch(
             }
         }
 
+        if (used == capacity && progress.available_body_bytes != 0)
+            break;
         if (headers_seen && used < capacity) {
             size_t received = 0;
             if (fetch_background_transport_take_chunk(
@@ -151,8 +153,6 @@ static bool rv_hls_playlist_fetch(
                     break;
                 used += received;
             }
-        } else if (used == capacity && progress.available_body_bytes != 0) {
-            break;
         }
 
         if (progress.complete) {
