@@ -4,12 +4,13 @@
 #include <stdio.h>
 #include <string.h>
 
-typedef struct { unsigned calls; bool cancelled; } Fake;
+typedef struct { unsigned calls; bool cancelled; bool fail_segment; } Fake;
 static bool read_fake(void *opaque, const char *url, uint64_t offset,
                       void *dst, size_t length)
 {
     Fake *fake = opaque;
     fake->calls++;
+    if (fake->fail_segment && strcmp(url, "seg1") == 0) return false;
     unsigned char seed = (unsigned char) url[strlen(url) - 1];
     for (size_t i = 0; i < length; i++)
         ((unsigned char *) dst)[i] = (unsigned char) (seed + offset + i);
@@ -36,6 +37,11 @@ int main(void)
     assert(bytes[1] == (unsigned char) ('0' + 3));
     assert(bytes[2] == (unsigned char) ('1'));
     assert(bytes[5] == (unsigned char) ('1' + 3));
+    /* A failed later resource preserves the already-read prefix, allowing
+       read_at callers to retry from the first unavailable byte. */
+    fake.fail_segment = true;
+    assert(rv_hls_virtual_source_read_at(&source, 0, bytes, 9) == 4);
+    fake.fail_segment = false;
     assert(rv_hls_virtual_source_read_at(&source, 8, bytes, 8) == 1);
     assert(rv_hls_virtual_source_read_at(&source, 9, bytes, 1) == 0);
     assert(rv_hls_virtual_source_read_at(&source, -1, bytes, 1) == -1);
