@@ -1,4 +1,5 @@
 #include "hls_range_tilefinch.h"
+#include "hls_range_request.h"
 
 #include "hls_http_range.h"
 #include "tilefinch/navigation.h"
