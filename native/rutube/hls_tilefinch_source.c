@@ -90,6 +90,51 @@ static bool rv_hls_prepare_request(
     return true;
 }
 
+static bool rv_hls_response_admitted(
+    RvHlsFetchContext *context, const char *url,
+    const FetchResult *response)
+{
+    if (context == NULL || response == NULL) return false;
+    TilefinchRequestContext authority = {
+        .target_url = url,
+        .initiator_url = context->document_url,
+        .top_level_url = context->document_url,
+        .method = "GET",
+        .mode = context->mode,
+        .credentials = context->credentials,
+        .destination = TILEFINCH_DESTINATION_MEDIA
+    };
+    TilefinchResourceGrant grant;
+    TilefinchResourceDeniedReason denied;
+    return response->status_code >= 200 && response->status_code < 300
+        && fetch_resource_grant_create(
+            response, &authority,
+            context->mode == TILEFINCH_REQUEST_MODE_CORS,
+            true, false, &grant, &denied);
+}
+
+static void rv_hls_apply_response_cookies(
+    RvHlsFetchContext *context, const char *url, FetchResult *response)
+{
+    if (context == NULL || context->session == NULL || response == NULL)
+        return;
+    TilefinchRequestContext cookie_context = {
+        .target_url = url,
+        .initiator_url = context->document_url,
+        .top_level_url = context->document_url,
+        .method = "GET",
+        .mode = context->mode,
+        .credentials = context->credentials,
+        .destination = TILEFINCH_DESTINATION_MEDIA
+    };
+    for (size_t i = 0; i < response->set_cookie_count; i++) {
+        cookie_context.target_url = fetch_set_cookie_url(
+            response, i, response->effective_url);
+        (void) browser_session_cookie_set_http_context(
+            context->session, &cookie_context, response->set_cookies[i]);
+    }
+}
+
 static bool rv_hls_playlist_fetch(
     RvHlsFetchContext *context, const char *url,
     char *destination, size_t capacity, size_t *body_length)
@@ -123,7 +168,6 @@ static bool rv_hls_playlist_fetch(
     size_t used = 0;
     bool headers_seen = false;
     bool ok = false;
-    FetchBackgroundMediaResponse response = {0};
 
     for (;;) {
         FetchBackgroundProgress progress = {0};
@@ -131,14 +175,19 @@ static bool rv_hls_playlist_fetch(
             break;
 
         if (!headers_seen) {
-            FetchBackgroundMediaResponse headers = {0};
-            if (fetch_background_transport_take_media_headers(id, &headers)) {
+            FetchResult *headers = fetch_result_create(context->budget);
+            if (headers == NULL) break;
+            bool available =
+                fetch_background_transport_take_headers(id, headers);
+            if (available) {
                 headers_seen = true;
-                response = headers;
-                if (headers.status_code < 200 || headers.status_code >= 300)
-                    break;
-            } else if (progress.complete) {
-                break;
+                bool admitted = rv_hls_response_admitted(
+                    context, url, headers);
+                fetch_result_free(headers);
+                if (!admitted) break;
+            } else {
+                fetch_result_free(headers);
+                if (progress.complete) break;
             }
         }
 
@@ -156,16 +205,18 @@ static bool rv_hls_playlist_fetch(
         }
 
         if (progress.complete) {
-            FetchBackgroundMediaResponse result = {0};
-            if (!headers_seen
-                || !fetch_background_transport_take_media_result_consumed(
-                    id, &result, used))
-                break;
-            response = result;
-            ok = response.success && response.status_code >= 200
-                && response.status_code < 300
-                && response.received_body_bytes == used && used >= 7
+            FetchResult *result = fetch_result_create(context->budget);
+            if (result == NULL) break;
+            bool success = headers_seen
+                && fetch_background_transport_take_fetch_result_consumed(
+                    id, context->budget, result, used);
+            ok = success && result->status_code >= 200
+                && result->status_code < 300
+                && result->received_body_bytes == used && used >= 7
+                && result->error[0] == '\0'
                 && memcmp(destination, "#EXTM3U", 7) == 0;
+            if (success) rv_hls_apply_response_cookies(context, url, result);
+            fetch_result_free(result);
             break;
         }
 
