@@ -461,7 +461,7 @@ static RvHlsTilefinchRead *rv_hls_read_claim(RvHlsTilefinchSource *source)
     for (size_t i = 0; i < RV_HLS_TILEFINCH_SOURCE_REQUESTS; i++) {
         unsigned expected = RV_HLS_READ_FREE;
         if (__atomic_compare_exchange_n(
-                &source->reads[i].state, &expected, RV_HLS_READ_QUEUED,
+                &source->reads[i].state, &expected, RV_HLS_READ_FILLING,
                 false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
             return &source->reads[i];
     }
@@ -511,6 +511,14 @@ bool rv_hls_tilefinch_source_read_resource(
         read->length = amount;
         read->destination = (unsigned char *) destination + copied;
         __atomic_thread_fence(__ATOMIC_RELEASE);
+        if (__atomic_load_n(&source->cancelled, __ATOMIC_ACQUIRE) != 0
+            || __atomic_load_n(&source->interrupted, __ATOMIC_ACQUIRE) != 0) {
+            __atomic_store_n(&read->state, RV_HLS_READ_FAILED,
+                             __ATOMIC_RELEASE);
+        } else {
+            __atomic_store_n(&read->state, RV_HLS_READ_QUEUED,
+                             __ATOMIC_RELEASE);
+        }
 
         unsigned state;
         do {
