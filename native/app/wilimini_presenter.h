@@ -5,6 +5,14 @@
 #include "psp_video.h"
 #include "tilefinch/psp_display.h"
 
+#ifdef __cplusplus
+extern "C" {
+#ifdef __cplusplus
+}
+#endif
+
+#endif
+
 /* Initializes the WiliMini GE presenter for the shared RVideo display.
  * The returned presenter remains valid for the lifetime of the app. */
 bool rv_wilimini_presenter_init(PspDisplay *display,
