@@ -10,7 +10,9 @@
 typedef struct {
     void *opaque;
     /* Must fill the complete requested range or return false. Implementations
-       must be safe for concurrent calls from WiliMini audio/video readers. */
+       must be safe for concurrent calls from WiliMini audio/video readers.
+       cancel() may run concurrently and must interrupt blocked reads promptly;
+       it must not wait for read_resource() to return. */
     bool (*read_resource)(void *opaque, const char *url,
                           uint64_t resource_offset, void *destination,
                           size_t length);
@@ -20,7 +22,9 @@ typedef struct {
 typedef struct {
     RvHlsByteLayout layout;
     RvHlsByteSource resource;
-    /* Accessed atomically: cancel may be called from another PSP thread. */
+    /* Accessed atomically: cancel may be called from another PSP thread.
+       The owner must keep this object and resource opaque alive until all
+       read_resource() calls have returned after cancellation. */
     int cancelled;
 } RvHlsVirtualSource;
 
