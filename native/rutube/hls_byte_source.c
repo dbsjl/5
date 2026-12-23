@@ -8,13 +8,30 @@ static bool rv_hls_source_cancelled(const RvHlsVirtualSource *source)
     return __atomic_load_n(&source->cancelled, __ATOMIC_ACQUIRE) != 0;
 }
 
+static bool rv_hls_layout_is_valid(const RvHlsByteLayout *layout)
+{
+    if (layout == NULL || layout->count > RV_HLS_BYTE_LAYOUT_MAX_ENTRIES)
+        return false;
+    uint64_t expected_offset = 0;
+    for (size_t i = 0; i < layout->count; i++) {
+        const RvHlsByteSpan *span = &layout->spans[i];
+        if (span->url[0] == '\\0'
+            || memchr(span->url, '\\0', sizeof(span->url)) == NULL
+            || span->length == 0
+            || span->virtual_offset != expected_offset
+            || span->length > UINT64_MAX - expected_offset)
+            return false;
+        expected_offset += span->length;
+    }
+    return expected_offset == layout->size;
+}
+
 bool rv_hls_virtual_source_init(RvHlsVirtualSource *source,
                                 const RvHlsByteLayout *layout,
                                 const RvHlsByteSource *resource)
 {
-    if (source == NULL || layout == NULL || resource == NULL
-        || resource->read_resource == NULL
-        || layout->count > RV_HLS_BYTE_LAYOUT_MAX_ENTRIES) return false;
+    if (source == NULL || !rv_hls_layout_is_valid(layout)
+        || resource == NULL || resource->read_resource == NULL) return false;
     memset(source, 0, sizeof(*source));
     source->layout = *layout;
     source->resource = *resource;
