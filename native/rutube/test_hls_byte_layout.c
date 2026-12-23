@@ -42,6 +42,19 @@ int main(void)
     corrupted = layout;
     corrupted.count = RV_HLS_BYTE_LAYOUT_MAX_ENTRIES + 1u;
     assert(!rv_hls_byte_layout_is_valid(&corrupted));
+    corrupted = layout;
+    corrupted.spans[0].length = 0;
+    assert(!rv_hls_byte_layout_is_valid(&corrupted));
+    corrupted = layout;
+    corrupted.spans[0].url[0] = '\\0';
+    assert(!rv_hls_byte_layout_is_valid(&corrupted));
+    corrupted = layout;
+    memset(corrupted.spans[0].url, 'x', sizeof(corrupted.spans[0].url));
+    assert(!rv_hls_byte_layout_is_valid(&corrupted));
+    corrupted = layout;
+    corrupted.spans[0].resource_offset = UINT64_MAX - 1u;
+    corrupted.spans[0].length = 4;
+    assert(!rv_hls_byte_layout_is_valid(&corrupted));
     assert(!rv_hls_byte_layout_map(&layout, 2400, 1, &slice));
     assert(!rv_hls_byte_layout_map(&layout, 0, 0, &slice));
     assert(!rv_hls_byte_layout_append(&layout, "https://cdn.test/bad",
