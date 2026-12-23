@@ -90,13 +90,33 @@ uint64_t rv_hls_tilefinch_enqueue_range(
 
 bool rv_hls_tilefinch_range_accept_headers(
     RvHlsRangeTransfer *transfer,
-    const FetchBackgroundMediaResponse *response)
+    const RvHlsTilefinchAuthority *authority,
+    const FetchResult *response)
 {
-    if (transfer == NULL || response == NULL)
+    if (transfer == NULL || authority == NULL || response == NULL
+        || authority->document_url == NULL || authority->resource_url == NULL)
         return false;
+
+    TilefinchRequestContext request_context = {
+        .target_url = authority->resource_url,
+        .initiator_url = authority->document_url,
+        .top_level_url = authority->document_url,
+        .method = "GET",
+        .mode = authority->mode,
+        .credentials = authority->credentials,
+        .destination = TILEFINCH_DESTINATION_MEDIA
+    };
+    TilefinchResourceGrant grant;
+    TilefinchResourceDeniedReason denied;
+    if (response->status_code < 200 || response->status_code >= 300
+        || !fetch_resource_grant_create(
+            response, &request_context,
+            authority->mode == TILEFINCH_REQUEST_MODE_CORS,
+            true, false, &grant, &denied))
+        return false;
+
     return rv_hls_range_transfer_headers(
-        transfer, response->status_code,
-        response->content_range, response->content_length);
+        transfer, response->status_code, response->content_range, NULL);
 }
 
 bool rv_hls_tilefinch_range_append_chunk(
@@ -109,24 +129,26 @@ bool rv_hls_tilefinch_range_append_chunk(
 
 bool rv_hls_tilefinch_range_complete(
     const RvHlsRangeTransfer *transfer,
-    const FetchBackgroundMediaResponse *response)
+    const FetchResult *response, bool transport_success)
 {
-    return transfer != NULL && response != NULL
-        && response->success
+    return transport_success && transfer != NULL && response != NULL
+        && response->status_code == 206
         && response->received_body_bytes == transfer->expected
         && rv_hls_range_transfer_complete(transfer);
 }
 
 RvHlsTilefinchRangePoll rv_hls_tilefinch_range_poll(
-    uint64_t request_id, RvHlsRangeTransfer *transfer,
-    void *destination, size_t destination_capacity,
-    unsigned char *scratch, size_t scratch_capacity,
-    size_t *length, FetchBackgroundMediaResponse *response)
+    uint64_t request_id, const RvHlsTilefinchAuthority *authority,
+    RvHlsRangeTransfer *transfer, void *destination,
+    size_t destination_capacity, unsigned char *scratch,
+    size_t scratch_capacity, size_t *length)
 {
     if (length != NULL) *length = 0;
-    if (request_id == 0 || transfer == NULL || destination == NULL
-        || scratch == NULL || scratch_capacity == 0 || length == NULL
-        || response == NULL || transfer->failed
+    if (request_id == 0 || authority == NULL || authority->budget == NULL
+        || authority->session == NULL || authority->document_url == NULL
+        || authority->resource_url == NULL || transfer == NULL
+        || destination == NULL || scratch == NULL || scratch_capacity == 0
+        || length == NULL || transfer->failed
         || transfer->received > transfer->expected
         || destination_capacity < transfer->expected)
         return RV_HLS_TILEFINCH_RANGE_ERROR;
@@ -138,22 +160,32 @@ RvHlsTilefinchRangePoll rv_hls_tilefinch_range_poll(
     }
 
     if (!transfer->headers_validated) {
-        FetchBackgroundMediaResponse headers = {0};
-        if (!fetch_background_transport_take_media_headers(
-                request_id, &headers)) {
+        FetchResult *headers = fetch_result_create(authority->budget);
+        if (headers == NULL) {
+            transfer->failed = true;
+            (void) fetch_background_transport_cancel(
+                request_id, "HLS response metadata allocation failed");
+            return RV_HLS_TILEFINCH_RANGE_ERROR;
+        }
+        bool available = fetch_background_transport_take_headers(
+            request_id, headers);
+        if (!available) {
+            fetch_result_free(headers);
             if (progress.complete) {
                 transfer->failed = true;
                 return RV_HLS_TILEFINCH_RANGE_ERROR;
             }
             return RV_HLS_TILEFINCH_RANGE_WAIT;
         }
-        if (!rv_hls_tilefinch_range_accept_headers(transfer, &headers)) {
+        bool admitted = rv_hls_tilefinch_range_accept_headers(
+            transfer, authority, headers);
+        fetch_result_free(headers);
+        if (!admitted) {
             transfer->failed = true;
             (void) fetch_background_transport_cancel(
-                request_id, "HLS byte range response rejected");
+                request_id, "HLS byte range response authority refused");
             return RV_HLS_TILEFINCH_RANGE_ERROR;
         }
-        *response = headers;
     }
 
     size_t remaining = transfer->expected - transfer->received;
@@ -163,8 +195,7 @@ RvHlsTilefinchRangePoll rv_hls_tilefinch_range_poll(
         size_t chunk_length = 0;
         if (fetch_background_transport_take_chunk(
                 request_id, scratch, capacity, &chunk_length)) {
-            if (chunk_length == 0
-                || chunk_length > capacity
+            if (chunk_length == 0 || chunk_length > capacity
                 || !rv_hls_tilefinch_range_append_chunk(
                     transfer, destination, scratch, chunk_length)) {
                 transfer->failed = true;
@@ -180,14 +211,17 @@ RvHlsTilefinchRangePoll rv_hls_tilefinch_range_poll(
     if (!progress.complete)
         return RV_HLS_TILEFINCH_RANGE_WAIT;
 
-    FetchBackgroundMediaResponse result = {0};
-    if (!fetch_background_transport_take_media_result_consumed(
-            request_id, &result, transfer->received)) {
+    FetchResult *result = fetch_result_create(authority->budget);
+    if (result == NULL) {
         transfer->failed = true;
         return RV_HLS_TILEFINCH_RANGE_ERROR;
     }
-    *response = result;
-    if (!rv_hls_tilefinch_range_complete(transfer, response)) {
+    bool success = fetch_background_transport_take_fetch_result_consumed(
+        request_id, authority->budget, result, transfer->received);
+    bool complete = rv_hls_tilefinch_range_complete(
+        transfer, result, success);
+    fetch_result_free(result);
+    if (!complete) {
         transfer->failed = true;
         return RV_HLS_TILEFINCH_RANGE_ERROR;
     }
