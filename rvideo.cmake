@@ -33,4 +33,8 @@ foreach(_target rvideo-prx rvideo-elf)
         pspaudiocodec pspaudio psputility)
     set_property(TARGET ${_target} PROPERTY
         LINK_LIBRARIES "${_rvideo_filtered_links}")
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.31")
+        set_property(TARGET ${_target} PROPERTY
+            LINK_LIBRARIES_STRATEGY REORDER_FREELY)
+    endif()
 endforeach()
