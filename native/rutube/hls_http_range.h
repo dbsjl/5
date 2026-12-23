@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 /* Accept only an exact single-range 206 response. The Content-Range grammar
-   is "bytes first-last/total" or "bytes first-last/*". If Content-Length is
+   is "bytes first-last/total" or "bytes first-last/unknown-total". If Content-Length is
    supplied it must equal the requested range length. */
 bool rv_hls_http_range_validate(long status_code,
                                 const char *content_range,
