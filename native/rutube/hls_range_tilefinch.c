@@ -107,3 +107,77 @@ bool rv_hls_tilefinch_range_complete(
         && response->received_body_bytes == transfer->expected
         && rv_hls_range_transfer_complete(transfer);
 }
+
+RvHlsTilefinchRangePoll rv_hls_tilefinch_range_poll(
+    uint64_t request_id, RvHlsRangeTransfer *transfer,
+    void *destination, size_t destination_capacity,
+    unsigned char *scratch, size_t scratch_capacity,
+    size_t *length, FetchBackgroundMediaResponse *response)
+{
+    if (length != NULL) *length = 0;
+    if (request_id == 0 || transfer == NULL || destination == NULL
+        || scratch == NULL || scratch_capacity == 0 || length == NULL
+        || response == NULL || transfer->failed
+        || transfer->received > transfer->expected
+        || destination_capacity < transfer->expected)
+        return RV_HLS_TILEFINCH_RANGE_ERROR;
+
+    FetchBackgroundProgress progress = {0};
+    if (!fetch_background_transport_progress(request_id, &progress)) {
+        transfer->failed = true;
+        return RV_HLS_TILEFINCH_RANGE_ERROR;
+    }
+
+    if (!transfer->headers_validated) {
+        FetchBackgroundMediaResponse headers = {0};
+        if (!fetch_background_transport_take_media_headers(
+                request_id, &headers))
+            return progress.complete
+                ? RV_HLS_TILEFINCH_RANGE_ERROR
+                : RV_HLS_TILEFINCH_RANGE_WAIT;
+        if (!rv_hls_tilefinch_range_accept_headers(transfer, &headers)) {
+            transfer->failed = true;
+            (void) fetch_background_transport_cancel(
+                request_id, "HLS byte range response rejected");
+            return RV_HLS_TILEFINCH_RANGE_ERROR;
+        }
+        *response = headers;
+    }
+
+    size_t remaining = transfer->expected - transfer->received;
+    size_t capacity = scratch_capacity < remaining
+        ? scratch_capacity : remaining;
+    if (capacity != 0) {
+        size_t chunk_length = 0;
+        if (fetch_background_transport_take_chunk(
+                request_id, scratch, capacity, &chunk_length)) {
+            if (chunk_length == 0
+                || chunk_length > capacity
+                || !rv_hls_tilefinch_range_append(
+                    transfer, destination, scratch, chunk_length)) {
+                transfer->failed = true;
+                (void) fetch_background_transport_cancel(
+                    request_id, "HLS byte range body rejected");
+                return RV_HLS_TILEFINCH_RANGE_ERROR;
+            }
+            *length = chunk_length;
+            return RV_HLS_TILEFINCH_RANGE_CHUNK;
+        }
+    }
+
+    if (!progress.complete)
+        return RV_HLS_TILEFINCH_RANGE_WAIT;
+
+    FetchBackgroundMediaResponse result = {0};
+    if (!fetch_background_transport_take_media_result_consumed(
+            request_id, &result, transfer->received)) {
+        transfer->failed = true;
+        return RV_HLS_TILEFINCH_RANGE_ERROR;
+    }
+    *response = result;
+    if (!rv_hls_tilefinch_range_complete(transfer, response)) {
+        transfer->failed = true;
+        return RV_HLS_TILEFINCH_RANGE_ERROR;
+    }
+    return RV_HLS_TILEFINCH_RANGE_COMPLETE;
+}
