@@ -131,10 +131,13 @@ RvHlsTilefinchRangePoll rv_hls_tilefinch_range_poll(
     if (!transfer->headers_validated) {
         FetchBackgroundMediaResponse headers = {0};
         if (!fetch_background_transport_take_media_headers(
-                request_id, &headers))
-            return progress.complete
-                ? RV_HLS_TILEFINCH_RANGE_ERROR
-                : RV_HLS_TILEFINCH_RANGE_WAIT;
+                request_id, &headers)) {
+            if (progress.complete) {
+                transfer->failed = true;
+                return RV_HLS_TILEFINCH_RANGE_ERROR;
+            }
+            return RV_HLS_TILEFINCH_RANGE_WAIT;
+        }
         if (!rv_hls_tilefinch_range_accept_headers(transfer, &headers)) {
             transfer->failed = true;
             (void) fetch_background_transport_cancel(
