@@ -12,10 +12,11 @@ typedef struct {
     RvHlsVirtualSource *source;
 } Fake;
 static bool read_fake(void *opaque, const char *url, uint64_t offset,
-                      void *dst, size_t length)
+                      uint64_t resource_length, void *dst, size_t length)
 {
     Fake *fake = opaque;
     fake->calls++;
+    assert(resource_length == 0);
     if (fake->cancel_during_read)
         rv_hls_virtual_source_cancel(fake->source);
     if (fake->fail_segment && strcmp(url, "seg1") == 0) return false;
