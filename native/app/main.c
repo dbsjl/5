@@ -305,7 +305,12 @@ static void play_video(const RvRutubeVideo *video)
     rv_wilimini_presenter_close();
     previous_buttons = ~0u;
 
-    if (worker.result_code == 0 && worker.result.error == 0) {
+    if (worker.result.cancelled || g_video_cancel_requested) {
+        komi_result("rutube WiliMini playback cancelled frames=%u position-ms=%lld",
+                    worker.result.frames,
+                    (long long) worker.result.position_ms);
+        draw_notice("Воспроизведение остановлено", video->title);
+    } else if (worker.result_code == 0 && worker.result.error == 0) {
         komi_result("rutube WiliMini playback finished frames=%u position-ms=%lld",
                     worker.result.frames,
                     (long long) worker.result.position_ms);
@@ -316,10 +321,7 @@ static void play_video(const RvRutubeVideo *video)
                     worker.result_code, worker.result.error,
                     stage != NULL ? stage : "unknown",
                     worker.result.cleanup_error);
-        if (worker.result.cancelled || g_video_cancel_requested)
-            draw_notice("Воспроизведение остановлено", video->title);
-        else
-            draw_notice("Ошибка WiliMini", stage != NULL ? stage : "см. лог");
+        draw_notice("Ошибка WiliMini", stage != NULL ? stage : "см. лог");
     }
     sceKernelDelayThread(900000);
 }
