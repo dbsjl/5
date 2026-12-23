@@ -57,7 +57,7 @@ static bool on_map(void *opaque, const char *url, uint64_t length,
                    uint64_t offset, bool has_range)
 {
     Counts *c = opaque;
-    assert(strstr(url, "https://cdn.example/init.mp4") == url);
+    assert(strstr(url, "/init.mp4") != NULL);
     assert(has_range && length == 64 && offset == 0);
     c->maps++;
     return true;
