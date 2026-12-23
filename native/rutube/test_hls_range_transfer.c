@@ -33,6 +33,15 @@ int main(void)
     assert(transfer.failed);
     assert(!rv_hls_range_transfer_complete(&transfer));
 
+    /* Public state is defensively checked before subtracting received bytes;
+       a corrupted counter must not turn the remaining-capacity check into
+       unsigned underflow and an out-of-bounds copy. */
+    assert(rv_hls_range_transfer_init(&transfer, 0, 4, sizeof(output)));
+    assert(rv_hls_range_transfer_headers(&transfer, 206, "bytes 0-3/8", "4"));
+    transfer.received = 5;
+    assert(!rv_hls_range_transfer_append(&transfer, output, first, 1));
+    assert(transfer.failed);
+
     assert(!rv_hls_range_transfer_init(&transfer, 0, 9, sizeof(output)));
     puts("HLS range transfer tests passed");
     return 0;
