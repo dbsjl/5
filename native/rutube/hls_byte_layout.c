@@ -19,7 +19,11 @@ bool rv_hls_byte_layout_is_valid(const RvHlsByteLayout *layout)
             || span->length == 0
             || span->virtual_offset != expected_offset
             || span->length > UINT64_MAX - expected_offset
-            || span->resource_offset > UINT64_MAX - span->length)
+            || span->resource_offset > UINT64_MAX - span->length
+            || (span->resource_length == 0
+                ? span->resource_offset != 0
+                : (span->resource_offset > span->resource_length
+                   || span->length > span->resource_length - span->resource_offset)))
             return false;
         expected_offset += span->length;
     }
@@ -46,6 +50,7 @@ bool rv_hls_byte_layout_append(RvHlsByteLayout *layout, const char *url,
     RvHlsByteSpan *span = &layout->spans[layout->count];
     memcpy(span->url, url, strlen(url) + 1);
     span->resource_offset = resource_offset;
+    span->resource_length = resource_length;
     span->length = length;
     span->virtual_offset = layout->size;
     layout->size += length;
