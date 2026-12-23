@@ -1,0 +1,34 @@
+#include "hls_http_range.h"
+
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+
+int main(void)
+{
+    uint64_t total = 0;
+    assert(rv_hls_http_range_validate(206, "bytes 100-199/1000", "100",
+                                      100, 100, &total));
+    assert(total == 1000);
+    assert(rv_hls_http_range_validate(206, "bytes 0-15/*", "16",
+                                      0, 16, &total));
+    assert(total == 0);
+    assert(!rv_hls_http_range_validate(200, "bytes 100-199/1000", "100",
+                                       100, 100, &total));
+    assert(!rv_hls_http_range_validate(206, "bytes 101-200/1000", "100",
+                                       100, 100, &total));
+    assert(!rv_hls_http_range_validate(206, "bytes 100-198/1000", "99",
+                                       100, 100, &total));
+    assert(!rv_hls_http_range_validate(206, "bytes 100-199/1000", "99",
+                                       100, 100, &total));
+    assert(!rv_hls_http_range_validate(206, "bytes 100-199/99", "100",
+                                       100, 100, &total));
+    assert(!rv_hls_http_range_validate(206, "bytes 100-199/1000, 300-399/1000",
+                                       "200", 100, 100, &total));
+    assert(!rv_hls_http_range_validate(206, "bytes 0-18446744073709551616/*",
+                                       "100", 0, 100, &total));
+    assert(!rv_hls_http_range_validate(206, "bytes 0-99/100", "100",
+                                       UINT64_MAX, 1, &total));
+    puts("HLS HTTP range validation tests passed");
+    return 0;
+}
