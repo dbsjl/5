@@ -41,6 +41,8 @@ int main(void)
        read_at callers to retry from the first unavailable byte. */
     fake.fail_segment = true;
     assert(rv_hls_virtual_source_read_at(&source, 0, bytes, 9) == 4);
+    /* Failure before any byte is available is reported as an error, not EOF. */
+    assert(rv_hls_virtual_source_read_at(&source, 4, bytes, 1) == -1);
     fake.fail_segment = false;
     assert(rv_hls_virtual_source_read_at(&source, 8, bytes, 8) == 1);
     assert(rv_hls_virtual_source_read_at(&source, 9, bytes, 1) == 0);
