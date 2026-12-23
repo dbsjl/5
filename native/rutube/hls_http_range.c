@@ -1,5 +1,7 @@
 #include "hls_http_range.h"
 
+#include <inttypes.h>
+#include <stdio.h>
 #include <string.h>
 
 static bool parse_u64(const char **cursor, uint64_t *value)
@@ -58,5 +60,21 @@ bool rv_hls_http_range_validate(long status_code,
             || length != (uint64_t) requested_length) return false;
     }
     if (resource_length != NULL && total_known) *resource_length = total;
+    return true;
+}
+
+
+bool rv_hls_http_range_format(char *destination, size_t capacity,
+                              uint64_t offset, size_t length)
+{
+    if (destination == NULL || capacity == 0 || length == 0
+        || (uint64_t) length - 1u > UINT64_MAX - offset) return false;
+    int written = snprintf(destination, capacity, "Range: bytes=%" PRIu64
+                           "-%" PRIu64, offset,
+                           offset + (uint64_t) length - 1u);
+    if (written < 0 || (size_t) written >= capacity) {
+        destination[0] = '\0';
+        return false;
+    }
     return true;
 }
