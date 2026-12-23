@@ -100,18 +100,13 @@ rvideo_program(rvideo "RVideo — RuTube"
         "fonts/LICENSE-TilefinchSans.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-TilefinchSans.txt"
         "fonts/LICENSE-Unifont.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-Unifont.txt")
 
-# Build the decoder and GE YUV renderer into the application binaries. The
-# playback entry point remains on Tilefinch until the HLS byte-source adapter
-# and the presenter/display lifecycle have both been implemented.
+# Compile the WiliMini decoder as an isolated archive while the HLS
+# byte-source adapter and presenter lifecycle are being implemented. Do not
+# link it into the current PRX yet: its platform archive currently pulls PSP
+# kernel strtol/strtoul stubs that collide with newlib in this application.
 option(RVIDEO_BUILD_WILIMINI_DECODER "Build WiliMini PSP decoder and patched FFmpeg" ON)
 if(RVIDEO_BUILD_WILIMINI_DECODER)
     include("${RVIDEO_WILIMINI_ROOT}/rvideo-decoder.cmake")
-    foreach(target rvideo-prx rvideo-elf)
-        target_sources(${target} PRIVATE
-            "${RVIDEO_WILIMINI_ROOT}/client/ge_yuv_renderer.cpp")
-        target_include_directories(${target} PRIVATE
-            "${RVIDEO_WILIMINI_ROOT}/decoder/include"
-            "${RVIDEO_WILIMINI_ROOT}/client")
-        target_link_libraries(${target} PRIVATE rvideo_wilimini_decoder)
-    endforeach()
+    add_dependencies(rvideo-prx rvideo_wilimini_decoder)
+    add_dependencies(rvideo-elf rvideo_wilimini_decoder)
 endif()
