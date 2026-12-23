@@ -1,0 +1,34 @@
+#ifndef RV_HLS_BYTE_SOURCE_H
+#define RV_HLS_BYTE_SOURCE_H
+
+#include "hls_byte_layout.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct {
+    void *opaque;
+    /* Must fill the complete requested range or return false. Implementations
+       must be safe for concurrent calls from WiliMini audio/video readers. */
+    bool (*read_resource)(void *opaque, const char *url,
+                          uint64_t resource_offset, void *destination,
+                          size_t length);
+    void (*cancel)(void *opaque);
+} RvHlsByteSource;
+
+typedef struct {
+    RvHlsByteLayout layout;
+    RvHlsByteSource resource;
+    bool cancelled;
+} RvHlsVirtualSource;
+
+bool rv_hls_virtual_source_init(RvHlsVirtualSource *source,
+                                const RvHlsByteLayout *layout,
+                                const RvHlsByteSource *resource);
+int rv_hls_virtual_source_read_at(void *opaque, int64_t offset,
+                                  void *destination, int bytes);
+void rv_hls_virtual_source_cancel(void *opaque);
+int64_t rv_hls_virtual_source_size(const RvHlsVirtualSource *source);
+
+#endif
