@@ -344,9 +344,12 @@ bool rv_hls_tilefinch_open_vod(
 {
     if (layout != NULL) rv_hls_byte_layout_init(layout);
     if (duration_ms != NULL) *duration_ms = 0;
+    if (error != NULL && error_size != 0) error[0] = '\0';
     if (budget == NULL || session == NULL || user_agent == NULL
         || document_url == NULL || playlist_url == NULL || layout == NULL
-        || duration_ms == NULL) {
+        || duration_ms == NULL
+        || strlen(document_url) >= RV_HLS_URL_CAPACITY
+        || strlen(playlist_url) >= RV_HLS_URL_CAPACITY) {
         rv_hls_error(error, error_size, "invalid HLS open arguments");
         return false;
     }
