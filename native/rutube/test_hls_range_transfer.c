@@ -34,6 +34,15 @@ int main(void)
     assert(transfer.failed);
     assert(!rv_hls_range_transfer_append(&transfer, output, first, 1));
 
+    /* Duplicate headers are rejected even before the first body fragment. */
+    assert(rv_hls_range_transfer_init(&transfer, 0, 4, sizeof(output)));
+    assert(rv_hls_range_transfer_headers(
+        &transfer, 206, "bytes 0-3/8", "4"));
+    assert(!rv_hls_range_transfer_headers(
+        &transfer, 206, "bytes 0-3/8", "4"));
+    assert(transfer.failed);
+    assert(!rv_hls_range_transfer_append(&transfer, output, first, 1));
+
     assert(rv_hls_range_transfer_init(&transfer, 0, 4, sizeof(output)));
     assert(rv_hls_range_transfer_headers(&transfer, 206, "bytes 0-3/8", "4"));
     assert(!rv_hls_range_transfer_append(&transfer, output, first, 5));
