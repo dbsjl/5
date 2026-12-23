@@ -31,7 +31,8 @@ function(rvideo_program name title)
     file(MAKE_DIRECTORY "${out}")
     foreach(kind elf prx)
         set(target ${name}-${kind})
-        add_executable(${target} ${KOMI_RUNTIME_SOURCES} ${ARG_SOURCES})
+        add_executable(${target} ${KOMI_RUNTIME_SOURCES} ${ARG_SOURCES}
+            "${RVIDEO_WILIMINI_ROOT}/client/ge_yuv_renderer.cpp")
         set_target_properties(${target} PROPERTIES
             OUTPUT_NAME ${name}-${kind}.elf
             RUNTIME_OUTPUT_DIRECTORY "${out}")
@@ -40,7 +41,9 @@ function(rvideo_program name title)
             "${KOMI_NATIVE_DIR}/common"
             "${KOMI_NATIVE_DIR}/app"
             "${RVIDEO_APP_DIR}"
-            "${RVIDEO_RUTUBE_DIR}")
+            "${RVIDEO_RUTUBE_DIR}"
+            "${RVIDEO_WILIMINI_ROOT}/decoder/include"
+            "${RVIDEO_WILIMINI_ROOT}/client")
         target_compile_definitions(${target} PRIVATE
             TILEFINCH_PSP_LIVE_NETWORK=1 TILEFINCH_PSP_LOG_IMPLEMENTATION=1)
         target_link_options(${target} PRIVATE
@@ -100,13 +103,13 @@ rvideo_program(rvideo "RVideo — RuTube"
         "fonts/LICENSE-TilefinchSans.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-TilefinchSans.txt"
         "fonts/LICENSE-Unifont.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-Unifont.txt")
 
-# Compile the WiliMini decoder as an isolated archive while the HLS
-# byte-source adapter and presenter lifecycle are being implemented. Do not
-# link it into the current PRX yet: its platform archive currently pulls PSP
-# kernel strtol/strtoul stubs that collide with newlib in this application.
+# Build and link the WiliMini decoder. PSP kernel imports are supplied by
+# the application SDK link; the decoder archive must not add a second
+# pspkernel archive, which exports conflicting strtol/strtoul stubs.
 option(RVIDEO_BUILD_WILIMINI_DECODER "Build WiliMini PSP decoder and patched FFmpeg" ON)
 if(RVIDEO_BUILD_WILIMINI_DECODER)
     include("${RVIDEO_WILIMINI_ROOT}/rvideo-decoder.cmake")
-    add_dependencies(rvideo-prx rvideo_wilimini_decoder)
-    add_dependencies(rvideo-elf rvideo_wilimini_decoder)
+    foreach(target rvideo-prx rvideo-elf)
+        target_link_libraries(${target} PRIVATE rvideo_wilimini_decoder)
+    endforeach()
 endif()
