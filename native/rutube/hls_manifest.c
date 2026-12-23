@@ -37,8 +37,11 @@ static bool parse_range(const char *s, ByteRange *range)
 {
     char *end = NULL;
     if (s == NULL || range == NULL || *s == '\0') return false;
+    const char *digits = s;
+    while (*digits >= '0' && *digits <= '9') ++digits;
+    if (digits == s || (*digits != '\0' && *digits != '@')) return false;
     unsigned long long length = strtoull(s, &end, 10);
-    if (end == s || length == 0) return false;
+    if (end != digits || length == 0) return false;
     uint64_t offset = 0;
     if (*end == '@') {
         uint64_t parsed;
@@ -106,7 +109,6 @@ int rv_hls_manifest_parse(const char *data, size_t length,
     }
 
     char line[RV_HLS_LINE_CAPACITY];
-    char pending_variant[RV_HLS_LINE_CAPACITY];
     bool expect_variant_uri = false;
     uint32_t pending_bandwidth = 0, pending_average = 0;
     unsigned pending_width = 0, pending_height = 0;
@@ -115,6 +117,7 @@ int rv_hls_manifest_parse(const char *data, size_t length,
     uint32_t duration_ms = 0;
     uint64_t previous_range_end = 0;
     bool previous_range_valid = false;
+    char previous_range_url[RV_HLS_URL_CAPACITY] = "";
     bool discontinuity = false;
     ByteRange pending_range = {0};
     size_t at = 0;
@@ -177,7 +180,7 @@ int rv_hls_manifest_parse(const char *data, size_t length,
         } else if (strncmp(line, "#EXTINF:", 8) == 0) {
             char *end = NULL;
             double seconds = strtod(line + 8, &end);
-            if (end == line + 8 || seconds < 0.0 || seconds > 86400.0) {
+            if (end == line + 8 || !(seconds >= 0.0 && seconds <= 86400.0)) {
                 set_error(error, error_size, "invalid segment duration");
                 return -1;
             }
@@ -227,6 +230,11 @@ int rv_hls_manifest_parse(const char *data, size_t length,
                 set_error(error, error_size, "invalid media segment URI");
                 return -1;
             }
+            if (pending_range.present && strchr(line, '@') == NULL
+                && (!previous_range_valid || strcmp(url, previous_range_url) != 0)) {
+                set_error(error, error_size, "implicit byte range changed resource");
+                return -1;
+            }
             if (callbacks != NULL && callbacks->segment != NULL
                 && !callbacks->segment(opaque, url, sequence, duration_ms,
                                        pending_range.length, pending_range.offset,
@@ -236,8 +244,10 @@ int rv_hls_manifest_parse(const char *data, size_t length,
             if (pending_range.present) {
                 previous_range_end = pending_range.offset + pending_range.length;
                 previous_range_valid = previous_range_end >= pending_range.offset;
+                snprintf(previous_range_url, sizeof(previous_range_url), "%s", url);
             } else {
                 previous_range_valid = false;
+                previous_range_url[0] = '\0';
             }
             pending_range.present = false;
             duration_ms = 0;
