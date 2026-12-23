@@ -12,7 +12,7 @@ struct BrowserSession;
 
 uint64_t rv_hls_tilefinch_enqueue_range(
     Budget *budget, struct BrowserSession *session,
-    const char *document_url, const char *resource_url,
+    struct ContentBlocker *content_blocker, const char *document_url, const char *resource_url,
     TilefinchRequestMode mode, TilefinchCredentialsMode credentials,
     uint64_t offset, size_t length,
     size_t maximum_response_bytes, size_t publication_bytes,
