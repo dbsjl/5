@@ -78,6 +78,17 @@ int main(void)
     bad_resource_length.spans[0].resource_length = 25;
     assert(!rv_hls_byte_layout_is_valid(&bad_resource_length));
 
+    static RvHlsByteLayout full_capacity;
+    rv_hls_byte_layout_init(&full_capacity);
+    for (size_t i = 0; i < RV_HLS_BYTE_LAYOUT_MAX_ENTRIES; i++) {
+        assert(rv_hls_byte_layout_append(
+            &full_capacity, "https://cdn.test/segment", 1, 0, 1));
+    }
+    assert(full_capacity.count == RV_HLS_BYTE_LAYOUT_MAX_ENTRIES);
+    assert(rv_hls_byte_layout_is_valid(&full_capacity));
+    assert(!rv_hls_byte_layout_append(
+        &full_capacity, "https://cdn.test/overflow", 1, 0, 1));
+
     puts("HLS virtual byte layout tests passed");
     return 0;
 }
