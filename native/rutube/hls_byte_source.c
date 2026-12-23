@@ -3,6 +3,11 @@
 #include <limits.h>
 #include <string.h>
 
+static bool rv_hls_source_cancelled(const RvHlsVirtualSource *source)
+{
+    return __atomic_load_n(&source->cancelled, __ATOMIC_ACQUIRE) != 0;
+}
+
 bool rv_hls_virtual_source_init(RvHlsVirtualSource *source,
                                 const RvHlsByteLayout *layout,
                                 const RvHlsByteSource *resource)
@@ -23,7 +28,7 @@ int rv_hls_virtual_source_read_at(void *opaque, int64_t offset,
     if (source == NULL || offset < 0 || bytes < 0
         || (bytes != 0 && destination == NULL)) return -1;
     if (bytes == 0) return 0;
-    if (source->cancelled) return -1;
+    if (rv_hls_source_cancelled(source)) return -1;
 
     uint64_t position = (uint64_t) offset;
     if (position >= source->layout.size) return 0;
@@ -32,7 +37,7 @@ int rv_hls_virtual_source_read_at(void *opaque, int64_t offset,
     size_t copied = 0;
     while (copied < wanted) {
         RvHlsByteSlice slice;
-        if (source->cancelled
+        if (rv_hls_source_cancelled(source)
             || !rv_hls_byte_layout_map(&source->layout, position + copied,
                                        wanted - copied, &slice)
             || slice.length == 0) return copied == 0 ? -1 : (int) copied;
@@ -49,8 +54,9 @@ int rv_hls_virtual_source_read_at(void *opaque, int64_t offset,
 void rv_hls_virtual_source_cancel(void *opaque)
 {
     RvHlsVirtualSource *source = opaque;
-    if (source == NULL || source->cancelled) return;
-    source->cancelled = true;
+    if (source == NULL
+        || __atomic_exchange_n(&source->cancelled, 1, __ATOMIC_ACQ_REL) != 0)
+        return;
     if (source->resource.cancel != NULL)
         source->resource.cancel(source->resource.opaque);
 }
