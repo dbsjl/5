@@ -98,3 +98,12 @@ rvideo_program(rvideo "RVideo — RuTube"
         "fonts/TilefinchSans-Regular.ttf=${CMAKE_CURRENT_SOURCE_DIR}/fonts/TilefinchSans-Regular.ttf"
         "fonts/LICENSE-TilefinchSans.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-TilefinchSans.txt"
         "fonts/LICENSE-Unifont.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-Unifont.txt")
+
+# Compile the vendored WiliMini decoder in isolation. It is intentionally not
+# selected for playback until the RuTube source and GE presenter are wired.
+option(RVIDEO_BUILD_WILIMINI_DECODER "Build WiliMini PSP decoder and patched FFmpeg" ON)
+if(RVIDEO_BUILD_WILIMINI_DECODER)
+    include("${CMAKE_CURRENT_LIST_DIR}/../vendor/wilimini/rvideo-decoder.cmake")
+    add_dependencies(rvideo-prx rvideo_wilimini_decoder)
+    add_dependencies(rvideo-elf rvideo_wilimini_decoder)
+endif()
