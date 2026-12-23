@@ -1,6 +1,5 @@
 #include "hls_http_range.h"
 
-#include <limits.h>
 #include <string.h>
 
 static bool parse_u64(const char **cursor, uint64_t *value)
@@ -23,8 +22,7 @@ static bool parse_content_length(const char *text, uint64_t *length)
 {
     if (text == NULL || text[0] == '\0') return false;
     const char *p = text;
-    if (!parse_u64(&p, length) || *p != '\0') return false;
-    return true;
+    return parse_u64(&p, length) && *p == '\0';
 }
 
 bool rv_hls_http_range_validate(long status_code,
@@ -37,19 +35,20 @@ bool rv_hls_http_range_validate(long status_code,
     if (resource_length != NULL) *resource_length = 0;
     if (status_code != 206 || content_range == NULL
         || requested_length == 0
-        || requested_offset > UINT64_MAX - (uint64_t) requested_length)
+        || (uint64_t) requested_length > UINT64_MAX - requested_offset)
         return false;
 
     const char *p = content_range;
     if (strncmp(p, "bytes ", 6u) != 0) return false;
     p += 6;
     uint64_t first = 0, last = 0, total = 0;
-    if (!parse_u64(&p, &first) || *p++ != '-'
-        || !parse_u64(&p, &last) || *p++ != '/') return false;
+    if (!parse_u64(&p, &first) || *p != '-') return false;
+    p++;
+    if (!parse_u64(&p, &last) || *p != '/') return false;
+    p++;
     bool total_known = *p != '*';
     if (total_known && !parse_u64(&p, &total)) return false;
-    if (*p != '\0' || first != requested_offset
-        || last < first || last - first == UINT64_MAX
+    if (*p != '\0' || first != requested_offset || last < first
         || last - first + 1u != (uint64_t) requested_length
         || (total_known && (total == 0 || last >= total))) return false;
 
