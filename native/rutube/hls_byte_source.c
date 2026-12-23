@@ -15,8 +15,8 @@ static bool rv_hls_layout_is_valid(const RvHlsByteLayout *layout)
     uint64_t expected_offset = 0;
     for (size_t i = 0; i < layout->count; i++) {
         const RvHlsByteSpan *span = &layout->spans[i];
-        if (span->url[0] == '\\0'
-            || memchr(span->url, '\\0', sizeof(span->url)) == NULL
+        if (span->url[0] == '\0'
+            || memchr(span->url, '\0', sizeof(span->url)) == NULL
             || span->length == 0
             || span->virtual_offset != expected_offset
             || span->length > UINT64_MAX - expected_offset)
