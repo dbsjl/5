@@ -39,6 +39,17 @@ int main(void)
     assert(rv_hls_byte_layout_append(&layout, "seg1", 0, 0, 5));
     assert(rv_hls_virtual_source_init(&source, &layout, &resource));
     assert(rv_hls_virtual_source_size(&source) == 9);
+
+    /* Reject externally corrupted layouts before copying them into a source. */
+    RvHlsByteLayout invalid_layout = layout;
+    invalid_layout.spans[1].virtual_offset++;
+    RvHlsVirtualSource invalid_source;
+    assert(!rv_hls_virtual_source_init(
+        &invalid_source, &invalid_layout, &resource));
+    invalid_layout = layout;
+    invalid_layout.spans[0].url[0] = '\\0';
+    assert(!rv_hls_virtual_source_init(
+        &invalid_source, &invalid_layout, &resource));
     assert(rv_hls_virtual_source_read_at(&source, 2, bytes, 6) == 6);
     assert(fake.calls == 2);
     assert(bytes[0] == (unsigned char) ('0' + 2));
