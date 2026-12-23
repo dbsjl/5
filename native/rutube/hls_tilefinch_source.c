@@ -621,9 +621,13 @@ void rv_hls_tilefinch_source_pump(RvHlsTilefinchSource *source)
                 read->scratch, sizeof(read->scratch), &received,
                 &read->response);
             if (poll == RV_HLS_TILEFINCH_RANGE_COMPLETE) {
+                unsigned completed_state =
+                    (__atomic_load_n(&source->cancelled, __ATOMIC_ACQUIRE) != 0
+                     || __atomic_load_n(&source->interrupted, __ATOMIC_ACQUIRE) != 0)
+                    ? RV_HLS_READ_FAILED : RV_HLS_READ_DONE;
                 unsigned active = RV_HLS_READ_ACTIVE;
                 (void) __atomic_compare_exchange_n(
-                    &read->state, &active, RV_HLS_READ_DONE, false,
+                    &read->state, &active, completed_state, false,
                     __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
             } else if (poll == RV_HLS_TILEFINCH_RANGE_ERROR) {
                 (void) fetch_background_transport_cancel(
