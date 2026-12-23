@@ -43,6 +43,10 @@ int main(void)
     corrupted.count = RV_HLS_BYTE_LAYOUT_MAX_ENTRIES + 1u;
     assert(!rv_hls_byte_layout_is_valid(&corrupted));
     corrupted = layout;
+    corrupted.size++;
+    assert(!rv_hls_byte_layout_append(&corrupted, "https://cdn.test/extra",
+                                      0, 0, 1));
+    corrupted = layout;
     corrupted.spans[0].length = 0;
     assert(!rv_hls_byte_layout_is_valid(&corrupted));
     corrupted = layout;
