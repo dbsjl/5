@@ -16,7 +16,7 @@ static bool rv_hls_range_redirect_supported(const char *value)
 }
 
 uint64_t rv_hls_tilefinch_enqueue_range(
-    Budget *budget, BrowserSession *session,
+    Budget *budget, struct BrowserSession *session,
     struct ContentBlocker *content_blocker, const char *document_url, const char *resource_url,
     TilefinchRequestMode mode, TilefinchCredentialsMode credentials,
     uint64_t offset, size_t length,
