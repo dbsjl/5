@@ -47,7 +47,7 @@ int main(void)
     assert(!rv_hls_virtual_source_init(
         &invalid_source, &invalid_layout, &resource));
     invalid_layout = layout;
-    invalid_layout.spans[0].url[0] = '\\0';
+    invalid_layout.spans[0].url[0] = '\0';
     assert(!rv_hls_virtual_source_init(
         &invalid_source, &invalid_layout, &resource));
     assert(rv_hls_virtual_source_read_at(&source, 2, bytes, 6) == 6);
