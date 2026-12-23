@@ -25,7 +25,11 @@ one HLS master or media playlist without allocating a playlist-sized buffer.
 It resolves relative URLs through Tilefinch's URL resolver and reports
 variants, initialization maps, media segments, durations, sequence numbers,
 byte ranges, discontinuities, and end-of-list state through callbacks.
-Line and URL storage are bounded.
+Line and URL storage are bounded. AES-128 and other encrypted playlists are
+rejected explicitly rather than being passed to the decoder as clear media.
+The CI workflow also compiles and runs a host-side parser test covering master
+variant attributes, media sequence, map byte ranges, implicit segment byte
+ranges, end-list state, and encrypted-playlist rejection.
 
 This is a parser component only. It is not yet called by `play_video()`,
 does not issue segment requests, and does not implement the virtual byte
