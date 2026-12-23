@@ -156,7 +156,7 @@ RvHlsTilefinchRangePoll rv_hls_tilefinch_range_poll(
                 request_id, scratch, capacity, &chunk_length)) {
             if (chunk_length == 0
                 || chunk_length > capacity
-                || !rv_hls_tilefinch_range_append(
+                || !rv_hls_tilefinch_range_append_chunk(
                     transfer, destination, scratch, chunk_length)) {
                 transfer->failed = true;
                 (void) fetch_background_transport_cancel(
