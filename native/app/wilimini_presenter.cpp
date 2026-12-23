@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <new>
 #include <pspgu.h>
 #include <pspge.h>
 #include <pspkernel.h>
@@ -15,7 +16,8 @@ constexpr uintptr_t kPhysicalMask = 0x1fffffffu;
 constexpr uintptr_t kUncachedBit = 0x40000000u;
 
 alignas(64) unsigned int g_list[kListWords];
-pspapp::GeYuvRenderer g_renderer;
+alignas(pspapp::GeYuvRenderer) unsigned char g_renderer_storage[sizeof(pspapp::GeYuvRenderer)];
+pspapp::GeYuvRenderer *g_renderer;
 PspDisplay *g_display;
 bool g_gu_ready;
 
@@ -73,7 +75,7 @@ int present_frame(void *, const void *pixels, PspVideoPixelFormat format,
     sceGuDisable(GU_DITHER);
     sceGuShadeModel(GU_FLAT);
 
-    g_renderer.draw(*frame, PSP_DISPLAY_SCREEN_WIDTH,
+    g_renderer->draw(*frame, PSP_DISPLAY_SCREEN_WIDTH,
                     PSP_DISPLAY_SCREEN_HEIGHT, 270, 480, 270);
 
     const int finished = sceGuFinish();
@@ -93,6 +95,8 @@ extern "C" bool rv_wilimini_presenter_init(PspDisplay *display,
         if (sceGuInit() < 0) return false;
         g_gu_ready = true;
     }
+    if (g_renderer == nullptr)
+        g_renderer = new (g_renderer_storage) pspapp::GeYuvRenderer();
     g_display = display;
     presenter->opaque = nullptr;
     presenter->present = present_frame;
