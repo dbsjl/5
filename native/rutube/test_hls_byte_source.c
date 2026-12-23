@@ -73,6 +73,13 @@ int main(void)
         &cancelling_source, 0, bytes, 9) == 4);
     assert(cancelling_fake.cancelled);
     assert(cancelling_fake.calls == 1);
+    /* Repeated cancellation is idempotent and never calls the resource
+       cancellation hook more than once. */
+    rv_hls_virtual_source_cancel(&cancelling_source);
+    assert(cancelling_fake.calls == 1);
+    assert(rv_hls_virtual_source_read_at(
+        &cancelling_source, 0, bytes, 1) == -1);
+    assert(cancelling_fake.calls == 1);
     puts("HLS virtual byte source tests passed");
     return 0;
 }
