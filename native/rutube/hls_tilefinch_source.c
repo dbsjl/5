@@ -327,6 +327,34 @@ static bool rv_hls_layout_append(
     return true;
 }
 
+static bool rv_hls_master_has_external_audio(
+    const char *playlist, size_t length)
+{
+    size_t offset = 0;
+    while (offset < length) {
+        size_t end = offset;
+        while (end < length && playlist[end] != '\n' && playlist[end] != '\r')
+            end++;
+        size_t line_length = end - offset;
+        if (line_length >= 14
+            && memcmp(playlist + offset, "#EXT-X-MEDIA:", 13) == 0) {
+            char line[RV_HLS_URL_CAPACITY];
+            if (line_length >= sizeof(line)) return true;
+            memcpy(line, playlist + offset, line_length);
+            line[line_length] = '\0';
+            bool audio = strstr(line, "TYPE=AUDIO") != NULL
+                || strstr(line, "TYPE=\"AUDIO\"") != NULL;
+            if (audio && strstr(line, "URI=") != NULL)
+                return true;
+        }
+        offset = end;
+        while (offset < length
+               && (playlist[offset] == '\n' || playlist[offset] == '\r'))
+            offset++;
+    }
+    return false;
+}
+
 static bool rv_hls_variant_callback(
     void *opaque, const char *url, uint32_t bandwidth,
     uint32_t average_bandwidth, unsigned width, unsigned height,
@@ -448,6 +476,11 @@ bool rv_hls_tilefinch_open_vod(
             &master_callbacks, &variant, &info, error, error_size);
         if (parsed < 0) goto done;
         if (info.kind != RV_HLS_PLAYLIST_MASTER) break;
+        if (rv_hls_master_has_external_audio(playlist, playlist_length)) {
+            rv_hls_error(error, error_size,
+                         "separate HLS audio renditions are not supported");
+            goto done;
+        }
         if (!variant.selected || variant.url[0] == '\0') {
             rv_hls_error(error, error_size, "no PSP-compatible HLS variant");
             goto done;
