@@ -1,0 +1,47 @@
+#include "hls_byte_source.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef struct { unsigned calls; bool cancelled; } Fake;
+static bool read_fake(void *opaque, const char *url, uint64_t offset,
+                      void *dst, size_t length)
+{
+    Fake *fake = opaque;
+    fake->calls++;
+    unsigned char seed = (unsigned char) url[strlen(url) - 1];
+    for (size_t i = 0; i < length; i++)
+        ((unsigned char *) dst)[i] = (unsigned char) (seed + offset + i);
+    return true;
+}
+static void cancel_fake(void *opaque) { ((Fake *) opaque)->cancelled = true; }
+
+int main(void)
+{
+    RvHlsByteLayout layout;
+    RvHlsVirtualSource source;
+    Fake fake = {0};
+    RvHlsByteSource resource = {&fake, read_fake, cancel_fake};
+    unsigned char bytes[16] = {0};
+
+    rv_hls_byte_layout_init(&layout);
+    assert(rv_hls_byte_layout_append(&layout, "init0", 0, 0, 4));
+    assert(rv_hls_byte_layout_append(&layout, "seg1", 0, 0, 5));
+    assert(rv_hls_virtual_source_init(&source, &layout, &resource));
+    assert(rv_hls_virtual_source_size(&source) == 9);
+    assert(rv_hls_virtual_source_read_at(&source, 2, bytes, 6) == 6);
+    assert(fake.calls == 2);
+    assert(bytes[0] == (unsigned char) ('0' + 2));
+    assert(bytes[1] == (unsigned char) ('0' + 3));
+    assert(bytes[2] == (unsigned char) ('1'));
+    assert(bytes[5] == (unsigned char) ('1' + 3));
+    assert(rv_hls_virtual_source_read_at(&source, 8, bytes, 8) == 1);
+    assert(rv_hls_virtual_source_read_at(&source, 9, bytes, 1) == 0);
+    assert(rv_hls_virtual_source_read_at(&source, -1, bytes, 1) == -1);
+    rv_hls_virtual_source_cancel(&source);
+    assert(fake.cancelled);
+    assert(rv_hls_virtual_source_read_at(&source, 0, bytes, 1) == -1);
+    puts("HLS virtual byte source tests passed");
+    return 0;
+}
