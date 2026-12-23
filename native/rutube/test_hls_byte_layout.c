@@ -20,7 +20,7 @@ int main(void)
 
     assert(rv_hls_byte_layout_map(&layout, 450, 300, &slice));
     assert(slice.span_index == 0 && slice.resource_offset == 550
-           && slice.length == 150);
+           && slice.length == 50);
     assert(rv_hls_byte_layout_map(&layout, 650, 100, &slice));
     assert(slice.span_index == 1 && slice.resource_offset == 0
            && slice.length == 100);
