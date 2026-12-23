@@ -7,10 +7,13 @@
 
 /* The PSP-sized layout is several MiB; keep it off the small host test stack. */
 static RvHlsByteLayout full_capacity;
+static RvHlsByteLayout layout;
+static RvHlsByteLayout corrupted;
+static RvHlsByteLayout bounded;
+static RvHlsByteLayout bad_resource_length;
 
 int main(void)
 {
-    RvHlsByteLayout layout;
     RvHlsByteSlice slice;
     rv_hls_byte_layout_init(&layout);
 
@@ -33,7 +36,7 @@ int main(void)
            && slice.length == 600);
 
     assert(rv_hls_byte_layout_is_valid(&layout));
-    RvHlsByteLayout corrupted = layout;
+    corrupted = layout;
     corrupted.spans[1].virtual_offset++;
     assert(!rv_hls_byte_layout_is_valid(&corrupted));
     assert(!rv_hls_byte_layout_map(&corrupted, 650, 1, &slice));
@@ -71,13 +74,12 @@ int main(void)
                                       0, 1, 20));
     assert(!rv_hls_byte_layout_append(&layout, "", 0, 0, 10));
 
-    RvHlsByteLayout bounded;
     rv_hls_byte_layout_init(&bounded);
     assert(rv_hls_byte_layout_append(
         &bounded, "https://cdn.test/ranged", 100, 10, 20));
     assert(rv_hls_byte_layout_is_valid(&bounded));
     assert(bounded.spans[0].resource_length == 100);
-    RvHlsByteLayout bad_resource_length = bounded;
+    bad_resource_length = bounded;
     bad_resource_length.spans[0].resource_length = 25;
     assert(!rv_hls_byte_layout_is_valid(&bad_resource_length));
 
