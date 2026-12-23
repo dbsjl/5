@@ -589,7 +589,7 @@ static void rv_hls_read_release(RvHlsTilefinchRead *read)
 
 bool rv_hls_tilefinch_source_read_resource(
     void *opaque, const char *url, uint64_t resource_offset,
-    void *destination, size_t length)
+    uint64_t resource_length, void *destination, size_t length)
 {
     RvHlsTilefinchSource *source = opaque;
     if (source == NULL || url == NULL || (length != 0 && destination == NULL)
@@ -618,6 +618,7 @@ bool rv_hls_tilefinch_source_read_resource(
 
         memcpy(read->url, url, strlen(url) + 1);
         read->offset = resource_offset + copied;
+        read->resource_length = resource_length;
         read->length = amount;
         read->destination = (unsigned char *) destination + copied;
         __atomic_thread_fence(__ATOMIC_RELEASE);
@@ -712,6 +713,7 @@ void rv_hls_tilefinch_source_pump(RvHlsTilefinchSource *source)
                 .session = source->session,
                 .document_url = source->document_url,
                 .resource_url = read->url,
+                .expected_resource_length = read->resource_length,
                 .mode = source->mode,
                 .credentials = source->credentials
             };
