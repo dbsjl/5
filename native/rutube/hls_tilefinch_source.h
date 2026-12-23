@@ -57,10 +57,12 @@ bool rv_hls_tilefinch_source_init(
     const char *user_agent, const char *document_url,
     TilefinchRequestMode mode, TilefinchCredentialsMode credentials);
 
-/* Browser/main-thread service pump. Call frequently while decoder reads block. */
+/* Browser/main-thread service pump. Call frequently while decoder reads block,
+ * including after cancellation, until all source callbacks have returned. */
 void rv_hls_tilefinch_source_pump(RvHlsTilefinchSource *source);
 
-/* Compatible with RvHlsByteSource.read_resource and .cancel. */
+/* Compatible with RvHlsByteSource.read_resource and .cancel. cancel is
+ * nonblocking; the owner must continue pumping to retire queued reads. */
 bool rv_hls_tilefinch_source_read_resource(
     void *opaque, const char *url, uint64_t resource_offset,
     void *destination, size_t length);
