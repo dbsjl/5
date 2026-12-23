@@ -558,14 +558,12 @@ bool rv_hls_tilefinch_source_read_resource(
 void rv_hls_tilefinch_source_pump(RvHlsTilefinchSource *source)
 {
     if (source == NULL) return;
-    bool cancelled = __atomic_load_n(&source->cancelled, __ATOMIC_ACQUIRE) != 0
-        || __atomic_load_n(&source->interrupted, __ATOMIC_ACQUIRE) != 0;
-
     for (size_t i = 0; i < RV_HLS_TILEFINCH_SOURCE_REQUESTS; i++) {
         RvHlsTilefinchRead *read = &source->reads[i];
         unsigned state = __atomic_load_n(&read->state, __ATOMIC_ACQUIRE);
         if (state == RV_HLS_READ_QUEUED) {
-            if (cancelled) {
+            if (__atomic_load_n(&source->cancelled, __ATOMIC_ACQUIRE) != 0
+                || __atomic_load_n(&source->interrupted, __ATOMIC_ACQUIRE) != 0) {
                 __atomic_store_n(&read->state, RV_HLS_READ_FAILED,
                                  __ATOMIC_RELEASE);
                 continue;
@@ -607,7 +605,9 @@ void rv_hls_tilefinch_source_pump(RvHlsTilefinchSource *source)
 
         if (state == RV_HLS_READ_ACTIVE) {
             uint64_t id = rv_hls_read_request_id(read);
-            if (cancelled || id == 0) {
+            if (id == 0
+                || __atomic_load_n(&source->cancelled, __ATOMIC_ACQUIRE) != 0
+                || __atomic_load_n(&source->interrupted, __ATOMIC_ACQUIRE) != 0) {
                 if (id != 0)
                     (void) fetch_background_transport_cancel(
                         id, "HLS byte source interrupted");
