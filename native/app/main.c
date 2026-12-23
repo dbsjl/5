@@ -15,6 +15,10 @@
 #include "tilefinch/psp_media_session.h"
 #include "tilefinch/fetch.h"
 #include "tilefinch/psp_media_hls.h"
+#include "hls_tilefinch_source.h"
+#include "hls_byte_source.h"
+#include "wilimini_presenter.h"
+#include "psp_video.h"
 
 PSP_MODULE_INFO("RVideo", PSP_MODULE_USER, 0, 1);
 PSP_MAIN_THREAD_PRIORITY(32);
@@ -32,46 +36,11 @@ PSP_HEAP_THRESHOLD_SIZE_KB(2048);
 static Budget ui_budget;
 static RvRutubeSearchResult results;
 static char notice[192];
-static uint64_t generation;
 static uint32_t previous_buttons;
 static uint32_t pressed_buttons;
 static uint32_t button_ok = PSP_CTRL_CIRCLE;
 static uint32_t button_back = PSP_CTRL_CROSS;
 static bool media_transport_ready;
-static uint64_t media_report_at_us;
-static uint32_t playback_frame_sequence;
-
-static void report_media_progress(void)
-{
-    uint64_t now_us = sceKernelGetSystemTimeWide();
-    if (media_report_at_us != 0 && now_us - media_report_at_us < UINT64_C(500000))
-        return;
-    media_report_at_us = now_us;
-
-    MediaHlsStats hls = {0};
-    MediaBackendStats backend = {0};
-    bool have_hls = psp_media_hls_stats(komi.media.hls, &hls);
-    bool have_backend = psp_media_backend_stats_snapshot(&komi.media, &backend);
-    komi_result(
-        "rutube playback tick t=%llu state=%d buffering=%d "
-        "hls=%d seg=%zu/%zu bytes=%zu queue=%zu/%zu active=%u "
-        "buffered-us=%llu hls-failed=%d "
-        "backend=%d submitted-v=%zu submitted-a=%zu decoded-v=%zu "
-        "decoded-a=%llu refused-v=%zu presented-us=%llu native=0x%08X",
-        (unsigned long long) komi.media.ui.current_time_us,
-        (int) komi.media.machine.state,
-        komi.media.ui.buffering ? 1 : 0,
-        have_hls ? 1 : 0, hls.segments_completed, hls.segments_started,
-        hls.bytes_received, hls.queued_samples, hls.queued_bytes,
-        hls.active_requests, (unsigned long long) hls.buffered_until_us,
-        psp_media_hls_failed(komi.media.hls) ? 1 : 0,
-        have_backend ? 1 : 0, backend.submitted_video_packets,
-        backend.submitted_audio_packets, backend.decoded_video_frames,
-        (unsigned long long) backend.decoded_audio_samples,
-        backend.refused_video_packets,
-        (unsigned long long) backend.presented_video_us,
-        (unsigned) backend.last_native_error);
-}
 
 static void input_update(void)
 {
@@ -173,26 +142,32 @@ static bool load_search(const char *query)
     return true;
 }
 
-typedef struct { const char *title; } PlayerOverlay;
+static RvHlsByteLayout g_hls_layout;
+static RvHlsVirtualSource g_hls_virtual_source;
+static RvHlsTilefinchSource g_hls_transport_source;
+static volatile int g_video_cancel_requested;
 
-static void player_overlay(uint16_t *v, void *opaque)
+typedef struct {
+    const PspVideoOptions *options;
+    PspVideoResult result;
+    int result_code;
+    volatile int done;
+} RvVideoWorker;
+
+static int rvideo_worker_thread(SceSize args, void *opaque)
 {
-    PlayerOverlay *overlay = (PlayerOverlay *) opaque;
-    const PspUiMediaState *ui = &komi.media.ui;
-    if (ui->failed || (!ui->playing && !ui->buffering)) {
-        ui_shade(v, 0, 0, W, TOP);
-        ui_text(v, 8, 6, W - 8, ui->failed ? "Не удалось запустить видео" : "Загрузка…",
-                16, UI_TEXT);
-    }
-    ui_shade(v, 0, H - FOOT, W, FOOT);
-    char controls[96];
-    snprintf(controls, sizeof(controls), "%s — пауза   ←/→ — перемотка   %s — назад",
-             accept_label(), button_ok == PSP_CTRL_CIRCLE ? "X" : "O");
-    ui_text(v, 8, H - FOOT + 5, W - 8, controls, 12, UI_TEXT);
-    if (overlay && overlay->title && overlay->title[0]) {
-        ui_shade(v, 0, 0, W, TOP);
-        ui_text(v, 8, 6, W - 8, overlay->title, 14, UI_TEXT);
-    }
+    (void) args;
+    RvVideoWorker *worker = opaque;
+    worker->result_code = psp_video_play(worker->options, &worker->result);
+    __atomic_store_n(&worker->done, 1, __ATOMIC_RELEASE);
+    sceKernelExitThread(0);
+    return 0;
+}
+
+static void rvideo_source_interrupt(void *opaque, int interrupted)
+{
+    (void) opaque;
+    rv_hls_tilefinch_source_interrupt(&g_hls_transport_source, interrupted);
 }
 
 static void play_video(const RvRutubeVideo *video)
@@ -202,98 +177,147 @@ static void play_video(const RvRutubeVideo *video)
         sceKernelDelayThread(1800000);
         return;
     }
+
     char hls_url[RV_RUTUBE_URL_CAPACITY] = {0};
     char error[192] = {0};
+    int64_t duration_ms = 0;
     draw_notice("Получаем видеопоток…", video->title);
     komi_progress("rutube-resolve");
-    komi_result("rutube resolve started");
     if (!rv_rutube_resolve(&komi.budget, video->id, hls_url,
                            sizeof(hls_url), error, sizeof(error))) {
         message(error[0] ? error : "Не удалось получить HLS");
         komi_result("rutube resolve failed: %s", notice);
         draw_notice("Видео недоступно", notice);
-        sceKernelDelayThread(2200000);
-        return;
-    }
-    /*
-     * Keep the resolved manifest URL out of the persistent log (RuTube URLs
-     * may contain short-lived signatures), but record its shape so failures
-     * can be separated into resolver and transport problems.
-     */
-    size_t hls_length = strlen(hls_url);
-    const char *path = strstr(hls_url, "://");
-    path = path ? strchr(path + 3, '/') : NULL;
-    size_t path_length = path ? strcspn(path, "?#") : 0;
-    komi_result("rutube resolve completed url-length=%u path-length=%u https=%d m3u8=%d",
-                (unsigned) hls_length, (unsigned) path_length,
-                strncmp(hls_url, "https://", 8) == 0 ? 1 : 0,
-                strstr(hls_url, ".m3u8") != NULL ? 1 : 0);
-    draw_notice("Открываем видео…", video->title);
-    char document_url[96];
-    snprintf(document_url, sizeof(document_url), "https://rutube.ru/video/%s/", video->id);
-    bool accepted = psp_media_open_page_hls(
-        &komi.media, hls_url, document_url,
-        ++generation, 1, TILEFINCH_REQUEST_MODE_NO_CORS,
-        TILEFINCH_CREDENTIALS_OMIT, true, true);
-    komi_result("rutube HLS open accepted=%d", accepted ? 1 : 0);
-    memset(hls_url, 0, sizeof(hls_url));
-    if (!accepted) {
-        message("Плеер не принял HLS-поток");
-        draw_notice("Не удалось открыть видео", notice);
         sceKernelDelayThread(1800000);
         return;
     }
-    PlayerOverlay overlay = { video->title };
-    KomiPlayback playback = {0};
-    previous_buttons = ~0u;
-    for (;;) {
-        input_update();
-        if (hit(button_back)) break;
-        if (hit(button_ok)) {
-            PspUiMediaIntent intent = { .action = PSP_UI_MEDIA_ACTION_PLAY_PAUSE };
-            psp_media_execute_intent(&komi.media, intent);
-        }
-        if (hit(PSP_CTRL_LEFT) || hit(PSP_CTRL_RIGHT)) {
-            uint64_t at = komi.media.ui.current_time_us;
-            uint64_t step = UINT64_C(10000000);
-            uint64_t target = hit(PSP_CTRL_RIGHT) ? at + step : (at > step ? at - step : 0);
-            if (komi.media.ui.duration_us && target >= komi.media.ui.duration_us)
-                target = komi.media.ui.duration_us - 1000000u;
-            (void) psp_media_request_seek(&komi.media, target, false);
-        }
-        (void) psp_media_open_watchdog(&komi.media);
-        uint64_t frame_started_us = sceKernelGetSystemTimeWide();
-        uint32_t frame_sequence = ++playback_frame_sequence;
-        /* Leave a durable breadcrumb before entering the native media pump.
-           If a PSP firmware/GE/codec call wedges inside komi_playback_frame,
-           the last completed-frame log alone cannot identify that boundary. */
-        if (frame_sequence == 1 || frame_sequence % 15u == 0u) {
-            komi_result("rutube playback frame enter seq=%u state=%d playing=%d buffering=%d",
-                        frame_sequence, (int) komi.media.machine.state,
-                        komi.media.ui.playing ? 1 : 0,
-                        komi.media.ui.buffering ? 1 : 0);
-        }
-        komi_playback_frame(&playback, player_overlay, &overlay, true);
-        uint64_t frame_elapsed_us = sceKernelGetSystemTimeWide() - frame_started_us;
-        if (frame_elapsed_us >= UINT64_C(100000)) {
-            komi_result("rutube playback frame slow elapsed-us=%llu state=%d buffering=%d",
-                        (unsigned long long) frame_elapsed_us,
-                        (int) komi.media.machine.state,
-                        komi.media.ui.buffering ? 1 : 0);
-        }
-        report_media_progress();
-        komi_progress(komi.media.ui.playing ? "rutube-playing" : "rutube-opening");
-        if (komi.media.ui.ended || komi.media.ui.failed) {
-            komi_result("playback stopped ended=%d failed=%d",
-                        komi.media.ui.ended ? 1 : 0,
-                        komi.media.ui.failed ? 1 : 0);
-            /* A terminal media state cannot recover in this open session. */
-            break;
-        }
-        if (hit(PSP_CTRL_START)) break;
+
+    char document_url[96];
+    snprintf(document_url, sizeof(document_url),
+             "https://rutube.ru/video/%s/", video->id);
+    komi_result("rutube HLS manifest loading started");
+    draw_notice("Подготавливаем HLS…", video->title);
+    if (!rv_hls_tilefinch_open_vod(
+            &komi.budget, &komi.session, TILEFINCH_BROWSER_USER_AGENT,
+            document_url, hls_url, TILEFINCH_REQUEST_MODE_NO_CORS,
+            TILEFINCH_CREDENTIALS_OMIT, &g_hls_layout, &duration_ms,
+            error, sizeof(error))) {
+        message(error[0] ? error : "Не удалось подготовить HLS");
+        komi_result("rutube HLS manifest failed: %s", notice);
+        memset(hls_url, 0, sizeof(hls_url));
+        draw_notice("HLS недоступен", notice);
+        sceKernelDelayThread(1800000);
+        return;
     }
-    komi_playback_close(&playback);
+    memset(hls_url, 0, sizeof(hls_url));
+    komi_result("rutube HLS manifest ready spans=%u bytes=%llu duration-ms=%llu",
+                (unsigned) g_hls_layout.count,
+                (unsigned long long) g_hls_layout.size,
+                (unsigned long long) duration_ms);
+
+    if (!rv_hls_tilefinch_source_init(
+            &g_hls_transport_source, &komi.budget, &komi.session,
+            TILEFINCH_BROWSER_USER_AGENT, document_url,
+            TILEFINCH_REQUEST_MODE_NO_CORS, TILEFINCH_CREDENTIALS_OMIT)) {
+        draw_notice("Ошибка источника HLS", "Не удалось создать транспорт");
+        return;
+    }
+
+    RvHlsByteSource resource = {
+        .opaque = &g_hls_transport_source,
+        .read_resource = rv_hls_tilefinch_source_read_resource,
+        .cancel = rv_hls_tilefinch_source_cancel
+    };
+    if (!rv_hls_virtual_source_init(
+            &g_hls_virtual_source, &g_hls_layout, &resource)) {
+        draw_notice("Ошибка источника HLS", "Некорректная карта сегментов");
+        return;
+    }
+
+    PspVideoSource source = {
+        .opaque = &g_hls_virtual_source,
+        .size = rv_hls_virtual_source_size(&g_hls_virtual_source),
+        .read_at = rv_hls_virtual_source_read_at,
+        .cancel = rv_hls_virtual_source_cancel,
+        .interrupt_reads = rvideo_source_interrupt
+    };
+    PspVideoPresenter presenter = {0};
+    if (!rv_wilimini_presenter_init(&komi.display, &presenter)) {
+        draw_notice("Ошибка видеовывода", "Не удалось запустить GE");
+        rv_hls_virtual_source_cancel(&g_hls_virtual_source);
+        return;
+    }
+
+    g_video_cancel_requested = 0;
+    PspVideoOptions options = {
+        .source = &source,
+        .start_ms = 0,
+        .buffer_frames = 4,
+        .skip_nonref_frames = 1,
+        .backend = PSP_VIDEO_BACKEND_NATIVE_ME,
+        .cancel_button = button_back == PSP_CTRL_CROSS
+            ? PSP_VIDEO_CANCEL_CROSS : PSP_VIDEO_CANCEL_CIRCLE,
+        .presenter = &presenter,
+        .cancel_requested = &g_video_cancel_requested
+    };
+    RvVideoWorker worker = {
+        .options = &options,
+        .result = {0},
+        .result_code = -1,
+        .done = 0
+    };
+
+    SceUID thread = sceKernelCreateThread(
+        "rvideo-wilimini", rvideo_worker_thread, 32, 256 * 1024,
+        PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU, NULL);
+    if (thread < 0
+        || sceKernelStartThread(thread, sizeof(worker), &worker) < 0) {
+        if (thread >= 0) sceKernelDeleteThread(thread);
+        rv_hls_virtual_source_cancel(&g_hls_virtual_source);
+        rv_wilimini_presenter_close();
+        draw_notice("Не удалось запустить декодер", "Ошибка PSP-потока");
+        return;
+    }
+
+    komi_result("rutube WiliMini playback worker started size=%lld",
+                (long long) source.size);
     previous_buttons = ~0u;
+    while (__atomic_load_n(&worker.done, __ATOMIC_ACQUIRE) == 0) {
+        rv_hls_tilefinch_source_pump(&g_hls_transport_source);
+        fetch_background_transport_cooperate(sceKernelGetSystemTimeWide());
+        input_update();
+        if (hit(button_back) || hit(PSP_CTRL_START)) {
+            __atomic_store_n(&g_video_cancel_requested, 1, __ATOMIC_RELEASE);
+            psp_video_stop();
+            rv_hls_virtual_source_cancel(&g_hls_virtual_source);
+        }
+        komi_progress("rutube-wilimini");
+        sceKernelDelayThread(1000);
+    }
+
+    (void) sceKernelWaitThreadEnd(thread, NULL);
+    (void) sceKernelDeleteThread(thread);
+    rv_hls_virtual_source_cancel(&g_hls_virtual_source);
+    rv_wilimini_presenter_close();
+    previous_buttons = ~0u;
+
+    if (worker.result_code == 0 && worker.result.error == 0) {
+        komi_result("rutube WiliMini playback finished frames=%u position-ms=%lld",
+                    worker.result.frames,
+                    (long long) worker.result.position_ms);
+        draw_notice("Воспроизведение завершено", video->title);
+    } else {
+        const char *stage = psp_video_stage_name(worker.result.error_stage);
+        komi_result("rutube WiliMini playback failed rc=%d error=%d stage=%s cleanup=%d",
+                    worker.result_code, worker.result.error,
+                    stage != NULL ? stage : "unknown",
+                    worker.result.cleanup_error);
+        if (worker.result.cancelled || g_video_cancel_requested)
+            draw_notice("Воспроизведение остановлено", video->title);
+        else
+            draw_notice("Ошибка WiliMini", stage != NULL ? stage : "см. лог");
+    }
+    sceKernelDelayThread(900000);
 }
 
 static bool search_dialog(void)
