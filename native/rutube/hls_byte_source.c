@@ -25,7 +25,7 @@ int rv_hls_virtual_source_read_at(void *opaque, int64_t offset,
                                   void *destination, int bytes)
 {
     RvHlsVirtualSource *source = opaque;
-    if (source == NULL || offset < 0 || bytes < 0
+    if (source == NULL || source->layout == NULL || offset < 0 || bytes < 0
         || (bytes != 0 && destination == NULL)) return -1;
     if (bytes == 0) return 0;
     if (rv_hls_source_cancelled(source)) return -1;
@@ -33,7 +33,7 @@ int rv_hls_virtual_source_read_at(void *opaque, int64_t offset,
     uint64_t position = (uint64_t) offset;
     if (position >= source->layout->size) return 0;
     size_t wanted = (uint64_t) bytes > source->layout->size - position
-        ? (size_t) (source->layout.size - position) : (size_t) bytes;
+        ? (size_t) (source->layout->size - position) : (size_t) bytes;
     size_t copied = 0;
     while (copied < wanted) {
         RvHlsByteSlice slice;
