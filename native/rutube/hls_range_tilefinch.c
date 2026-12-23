@@ -72,7 +72,7 @@ uint64_t rv_hls_tilefinch_enqueue_range(
        redirect restriction, but no browser-thread pointers. */
     stream_request.extra_headers = range_header;
     stream_request.redirect_url_validator = rv_hls_range_redirect_supported;
-    stream_request.redirect_same_origin_only = false;
+    stream_request.redirect_same_origin_only = true;
     stream_request.page_context = NULL;
     stream_request.content_security_policy = NULL;
     stream_request.content_blocker = NULL;
