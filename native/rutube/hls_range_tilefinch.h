@@ -12,6 +12,7 @@ typedef struct {
     struct BrowserSession *session;
     const char *document_url;
     const char *resource_url;
+    uint64_t expected_resource_length;
     TilefinchRequestMode mode;
     TilefinchCredentialsMode credentials;
 } RvHlsTilefinchAuthority;
