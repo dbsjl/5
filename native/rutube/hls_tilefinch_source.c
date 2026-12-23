@@ -651,8 +651,11 @@ void rv_hls_tilefinch_source_interrupt(void *opaque, int interrupted)
             (void) fetch_background_transport_cancel(
                 id, "HLS byte source seek interrupt");
         unsigned state = __atomic_load_n(&read->state, __ATOMIC_ACQUIRE);
-        if (state == RV_HLS_READ_QUEUED || state == RV_HLS_READ_ACTIVE)
-            __atomic_store_n(&read->state, RV_HLS_READ_FAILED,
-                             __ATOMIC_RELEASE);
+        while (state == RV_HLS_READ_QUEUED || state == RV_HLS_READ_ACTIVE) {
+            if (__atomic_compare_exchange_n(
+                    &read->state, &state, RV_HLS_READ_FAILED, false,
+                    __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+                break;
+        }
     }
 }
