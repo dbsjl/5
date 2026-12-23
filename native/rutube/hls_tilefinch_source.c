@@ -11,7 +11,8 @@
 #include <string.h>
 
 #define RV_HLS_PLAYLIST_TIMEOUT_US UINT64_C(35000000)
-#define RV_HLS_RANGE_TIMEOUT_US UINT64_C(35000000)
+#define RV_HLS_RANGE_TIMEOUT_US UINT64_C(5000000)
+#define RV_HLS_LAYOUT_TIMEOUT_US UINT64_C(20000000)
 #define RV_HLS_VARIANT_MAX_BANDWIDTH 1800000u
 
 typedef struct {
@@ -35,6 +36,7 @@ typedef struct {
     RvHlsFetchContext *fetch;
     RvHlsByteLayout *layout;
     uint64_t duration_ms;
+    uint64_t deadline_us;
     bool unsupported_discontinuity;
     char error[128];
 } RvHlsLayoutBuilder;
@@ -264,7 +266,8 @@ static bool rv_hls_playlist_fetch(
 }
 
 static bool rv_hls_range_probe(
-    RvHlsFetchContext *context, const char *url, uint64_t *resource_length)
+    RvHlsFetchContext *context, const char *url, uint64_t deadline_us,
+    uint64_t *resource_length)
 {
     if (resource_length != NULL) *resource_length = 0;
     if (context == NULL || url == NULL || resource_length == NULL)
@@ -297,7 +300,8 @@ static bool rv_hls_range_probe(
 
     bool complete = false;
     while (sceKernelGetSystemTimeWide() - started
-           <= RV_HLS_RANGE_TIMEOUT_US) {
+               <= RV_HLS_RANGE_TIMEOUT_US
+           && sceKernelGetSystemTimeWide() <= deadline_us) {
         size_t received = 0;
         RvHlsTilefinchRangePoll poll = rv_hls_tilefinch_range_poll(
             id, &authority, &transfer, &byte, sizeof(byte),
@@ -331,7 +335,14 @@ static bool rv_hls_resource_length(
             return true;
         }
     }
-    return rv_hls_range_probe(builder->fetch, url, length);
+    if (sceKernelGetSystemTimeWide() > builder->deadline_us) {
+        snprintf(builder->error, sizeof(builder->error),
+                 "HLS preparation time limit reached at entry %u",
+                 (unsigned) builder->layout->count + 1u);
+        return false;
+    }
+    return rv_hls_range_probe(builder->fetch, url,
+                              builder->deadline_us, length);
 }
 
 static bool rv_hls_layout_append(
@@ -349,8 +360,10 @@ static bool rv_hls_layout_append(
 
     uint64_t resource_length = 0;
     if (!rv_hls_resource_length(builder, url, &resource_length)) {
-        snprintf(builder->error, sizeof(builder->error),
-                 "could not determine HLS resource length");
+        if (builder->error[0] == '\0')
+            snprintf(builder->error, sizeof(builder->error),
+                     "could not determine HLS resource length at entry %u",
+                     (unsigned) builder->layout->count + 1u);
         return false;
     }
     uint64_t offset = has_range ? range_offset : 0;
@@ -545,7 +558,9 @@ bool rv_hls_tilefinch_open_vod(
 
     rv_hls_byte_layout_init(layout);
     RvHlsLayoutBuilder builder = {
-        .fetch = &fetch, .layout = layout
+        .fetch = &fetch, .layout = layout,
+        .deadline_us = sceKernelGetSystemTimeWide()
+                     + RV_HLS_LAYOUT_TIMEOUT_US
     };
     RvHlsManifestCallbacks media_callbacks = {
         .map = rv_hls_map_callback,
