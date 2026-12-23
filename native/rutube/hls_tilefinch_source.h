@@ -24,6 +24,7 @@ typedef struct {
     volatile uint64_t request_id;
     char url[RV_HLS_BYTE_LAYOUT_URL_CAPACITY];
     uint64_t offset;
+    uint64_t resource_length;
     size_t length;
     void *destination;
     RvHlsRangeTransfer transfer;
@@ -64,7 +65,7 @@ void rv_hls_tilefinch_source_pump(RvHlsTilefinchSource *source);
  * nonblocking; the owner must continue pumping to retire queued reads. */
 bool rv_hls_tilefinch_source_read_resource(
     void *opaque, const char *url, uint64_t resource_offset,
-    void *destination, size_t length);
+    uint64_t resource_length, void *destination, size_t length);
 void rv_hls_tilefinch_source_cancel(void *opaque);
 void rv_hls_tilefinch_source_interrupt(void *opaque, int interrupted);
 
