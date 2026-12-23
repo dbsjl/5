@@ -197,6 +197,7 @@ static void play_video(const RvRutubeVideo *video)
              "https://rutube.ru/video/%s/", video->id);
     komi_result("rutube HLS manifest loading started");
     draw_notice("Подготавливаем HLS…", video->title);
+    fetch_background_transport_set_media_priority(true);
     komi_set_watchdog_seconds(300);
     bool hls_ready = rv_hls_tilefinch_open_vod(
             &komi.budget, &komi.session, TILEFINCH_BROWSER_USER_AGENT,
@@ -205,6 +206,7 @@ static void play_video(const RvRutubeVideo *video)
             error, sizeof(error));
     komi_set_watchdog_seconds(90);
     if (!hls_ready) {
+        fetch_background_transport_set_media_priority(false);
         message(error[0] ? error : "Не удалось подготовить HLS");
         komi_result("rutube HLS manifest failed: %s", notice);
         memset(hls_url, 0, sizeof(hls_url));
@@ -222,6 +224,7 @@ static void play_video(const RvRutubeVideo *video)
             &g_hls_transport_source, &komi.budget, &komi.session,
             TILEFINCH_BROWSER_USER_AGENT, document_url,
             TILEFINCH_REQUEST_MODE_NO_CORS, TILEFINCH_CREDENTIALS_OMIT)) {
+        fetch_background_transport_set_media_priority(false);
         draw_notice("Ошибка источника HLS", "Не удалось создать транспорт");
         return;
     }
@@ -233,6 +236,7 @@ static void play_video(const RvRutubeVideo *video)
     };
     if (!rv_hls_virtual_source_init(
             &g_hls_virtual_source, &g_hls_layout, &resource)) {
+        fetch_background_transport_set_media_priority(false);
         draw_notice("Ошибка источника HLS", "Некорректная карта сегментов");
         return;
     }
@@ -246,6 +250,7 @@ static void play_video(const RvRutubeVideo *video)
     };
     PspVideoPresenter presenter = {0};
     if (!rv_wilimini_presenter_init(&komi.display, &presenter)) {
+        fetch_background_transport_set_media_priority(false);
         draw_notice("Ошибка видеовывода", "Не удалось запустить GE");
         rv_hls_virtual_source_cancel(&g_hls_virtual_source);
         return;
@@ -279,6 +284,7 @@ static void play_video(const RvRutubeVideo *video)
         if (thread >= 0) sceKernelDeleteThread(thread);
         rv_hls_virtual_source_cancel(&g_hls_virtual_source);
         rv_wilimini_presenter_close();
+        fetch_background_transport_set_media_priority(false);
         draw_notice("Не удалось запустить декодер", "Ошибка PSP-потока");
         return;
     }
@@ -301,6 +307,7 @@ static void play_video(const RvRutubeVideo *video)
 
     (void) sceKernelWaitThreadEnd(thread, NULL);
     (void) sceKernelDeleteThread(thread);
+    fetch_background_transport_set_media_priority(false);
     rv_hls_virtual_source_cancel(&g_hls_virtual_source);
     rv_wilimini_presenter_close();
     previous_buttons = ~0u;
