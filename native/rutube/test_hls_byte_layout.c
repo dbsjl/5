@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include <string.h>
 
+/* The PSP-sized layout is several MiB; keep it off the small host test stack. */
+static RvHlsByteLayout full_capacity;
+
 int main(void)
 {
     RvHlsByteLayout layout;
@@ -78,7 +81,6 @@ int main(void)
     bad_resource_length.spans[0].resource_length = 25;
     assert(!rv_hls_byte_layout_is_valid(&bad_resource_length));
 
-    static RvHlsByteLayout full_capacity;
     rv_hls_byte_layout_init(&full_capacity);
     for (size_t i = 0; i < RV_HLS_BYTE_LAYOUT_MAX_ENTRIES; i++) {
         assert(rv_hls_byte_layout_append(
