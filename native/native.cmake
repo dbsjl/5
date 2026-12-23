@@ -37,11 +37,8 @@ function(rvideo_program name title)
             OUTPUT_NAME ${name}-${kind}.elf
             RUNTIME_OUTPUT_DIRECTORY "${out}")
         target_include_directories(${target} PRIVATE
-            src
-            "${KOMI_NATIVE_DIR}/common"
-            "${KOMI_NATIVE_DIR}/app"
-            "${RVIDEO_APP_DIR}"
-            "${RVIDEO_RUTUBE_DIR}"
+            src "${KOMI_NATIVE_DIR}/common" "${KOMI_NATIVE_DIR}/app"
+            "${RVIDEO_APP_DIR}" "${RVIDEO_RUTUBE_DIR}"
             "${RVIDEO_WILIMINI_ROOT}/decoder/include"
             "${RVIDEO_WILIMINI_ROOT}/client")
         target_compile_definitions(${target} PRIVATE
@@ -51,8 +48,7 @@ function(rvideo_program name title)
         target_link_libraries(${target} PRIVATE
             tilefinch_core tilefinch_psp_ui tilefinch_psp_display
             tilefinch_psp_media_scale tilefinch_psp_media_present
-            tilefinch_psp_app_support
-            ${TILEFINCH_PSP_TRANSPORT_LIBRARIES}
+            tilefinch_psp_app_support ${TILEFINCH_PSP_TRANSPORT_LIBRARIES}
             "-Wl,--whole-archive"
             pspnet pspnet_inet pspnet_apctl pspnet_resolver pspwlan psputility
             "-Wl,--no-whole-archive"
@@ -76,8 +72,7 @@ function(rvideo_program name title)
         list(GET parts 0 dest)
         list(GET parts 1 source)
         get_filename_component(dest_dir "${out}/${dest}" DIRECTORY)
-        list(APPEND copies
-            COMMAND ${CMAKE_COMMAND} -E make_directory "${dest_dir}"
+        list(APPEND copies COMMAND ${CMAKE_COMMAND} -E make_directory "${dest_dir}"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different "${source}" "${out}/${dest}")
     endforeach()
     add_custom_command(TARGET ${name}-prx POST_BUILD
@@ -101,14 +96,12 @@ rvideo_program(rvideo "RVideo — RuTube"
         "${RVIDEO_RUTUBE_DIR}/rutube.c"
         "${RVIDEO_RUTUBE_DIR}/hls_manifest.c"
         "${RVIDEO_RUTUBE_DIR}/hls_byte_layout.c"
+        "${RVIDEO_RUTUBE_DIR}/hls_byte_source.c"
     FILES
         "fonts/TilefinchSans-Regular.ttf=${CMAKE_CURRENT_SOURCE_DIR}/fonts/TilefinchSans-Regular.ttf"
         "fonts/LICENSE-TilefinchSans.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-TilefinchSans.txt"
         "fonts/LICENSE-Unifont.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-Unifont.txt")
 
-# Build and link the WiliMini decoder. PSP kernel imports are supplied by
-# the application SDK link; the decoder archive must not add a second
-# pspkernel archive, which exports conflicting strtol/strtoul stubs.
 option(RVIDEO_BUILD_WILIMINI_DECODER "Build WiliMini PSP decoder and patched FFmpeg" ON)
 if(RVIDEO_BUILD_WILIMINI_DECODER)
     include("${RVIDEO_WILIMINI_ROOT}/rvideo-decoder.cmake")
