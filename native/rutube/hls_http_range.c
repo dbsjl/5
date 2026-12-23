@@ -37,7 +37,7 @@ bool rv_hls_http_range_validate(long status_code,
     if (resource_length != NULL) *resource_length = 0;
     if (status_code != 206 || content_range == NULL
         || requested_length == 0
-        || (uint64_t) requested_length > UINT64_MAX - requested_offset)
+        || (uint64_t) requested_length - 1u > UINT64_MAX - requested_offset)
         return false;
 
     const char *p = content_range;
