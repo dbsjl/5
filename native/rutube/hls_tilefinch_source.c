@@ -167,8 +167,10 @@ static bool rv_hls_playlist_fetch(
         fetch_background_transport_enqueue_media_stream_sized_diagnosed(
             url, &stream_request, capacity, 30000, 8192, &enqueue_status);
     if (id == 0) {
-        snprintf(error, error_size, "HLS transport enqueue failed (status=%d)",
-                 (int) enqueue_status);
+        if (error != NULL && error_size != 0)
+            snprintf(error, error_size,
+                     "HLS transport enqueue failed (status=%d)",
+                     (int) enqueue_status);
         return false;
     }
 
@@ -191,7 +193,7 @@ static bool rv_hls_playlist_fetch(
                 headers_seen = true;
                 bool admitted = rv_hls_response_admitted(
                     context, url, headers);
-                if (!admitted)
+                if (!admitted && error != NULL && error_size != 0)
                     snprintf(error, error_size,
                              "HLS response rejected (HTTP %ld)",
                              headers->status_code);
@@ -227,6 +229,17 @@ static bool rv_hls_playlist_fetch(
                 && result->received_body_bytes == used && used >= 7
                 && result->error[0] == '\0'
                 && memcmp(destination, "#EXTM3U", 7) == 0;
+            if (!ok) {
+                if (success && error != NULL && error_size != 0)
+                    snprintf(error, error_size,
+                             "HLS fetch failed (HTTP %ld, transport=%ld, timeout=%d): %.96s",
+                             result->status_code, result->transport_code,
+                             result->timed_out ? 1 : 0,
+                             result->error[0] ? result->error : "invalid or incomplete playlist body");
+                else if (!success)
+                    rv_hls_error(error, error_size,
+                                 "HLS transport result could not be collected");
+            }
             if (success) rv_hls_apply_response_cookies(context, url, result);
             fetch_result_free(result);
             break;
