@@ -50,6 +50,7 @@ bool rv_hls_range_transfer_append(RvHlsRangeTransfer *transfer,
 {
     if (transfer == NULL || transfer->failed || !transfer->headers_validated
         || destination == NULL || (length != 0 && chunk == NULL)
+        || transfer->received > transfer->expected
         || length > transfer->expected - transfer->received) {
         if (transfer != NULL) transfer->failed = true;
         return false;
