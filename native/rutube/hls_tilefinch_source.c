@@ -224,6 +224,7 @@ static bool rv_hls_playlist_fetch(
             > RV_HLS_PLAYLIST_TIMEOUT_US)
             break;
         fetch_background_transport_wait(1);
+        fetch_background_transport_cooperate(sceKernelGetSystemTimeWide());
     }
 
     if (!ok)
@@ -280,6 +281,7 @@ static bool rv_hls_range_probe(
         if (poll == RV_HLS_TILEFINCH_RANGE_ERROR)
             break;
         fetch_background_transport_wait(1);
+        fetch_background_transport_cooperate(sceKernelGetSystemTimeWide());
     }
     if (!complete) {
         (void) fetch_background_transport_cancel(id, "HLS resource probe failed");
