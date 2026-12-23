@@ -7,6 +7,25 @@ void rv_hls_byte_layout_init(RvHlsByteLayout *layout)
     if (layout != NULL) memset(layout, 0, sizeof(*layout));
 }
 
+bool rv_hls_byte_layout_is_valid(const RvHlsByteLayout *layout)
+{
+    if (layout == NULL || layout->count > RV_HLS_BYTE_LAYOUT_MAX_ENTRIES)
+        return false;
+    uint64_t expected_offset = 0;
+    for (size_t i = 0; i < layout->count; i++) {
+        const RvHlsByteSpan *span = &layout->spans[i];
+        if (span->url[0] == '\0'
+            || memchr(span->url, '\0', sizeof(span->url)) == NULL
+            || span->length == 0
+            || span->virtual_offset != expected_offset
+            || span->length > UINT64_MAX - expected_offset
+            || span->resource_offset > UINT64_MAX - span->length)
+            return false;
+        expected_offset += span->length;
+    }
+    return expected_offset == layout->size;
+}
+
 bool rv_hls_byte_layout_append(RvHlsByteLayout *layout, const char *url,
                                uint64_t resource_length,
                                uint64_t resource_offset, uint64_t length)
@@ -36,8 +55,8 @@ bool rv_hls_byte_layout_append(RvHlsByteLayout *layout, const char *url,
 bool rv_hls_byte_layout_map(const RvHlsByteLayout *layout, uint64_t offset,
                             size_t requested, RvHlsByteSlice *slice)
 {
-    if (layout == NULL || slice == NULL || requested == 0
-        || offset >= layout->size) return false;
+    if (!rv_hls_byte_layout_is_valid(layout) || slice == NULL
+        || requested == 0 || offset >= layout->size) return false;
 
     for (size_t i = 0; i < layout->count; i++) {
         const RvHlsByteSpan *span = &layout->spans[i];
