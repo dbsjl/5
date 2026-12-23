@@ -30,7 +30,8 @@ bool rv_hls_byte_layout_append(RvHlsByteLayout *layout, const char *url,
                                uint64_t resource_length,
                                uint64_t resource_offset, uint64_t length)
 {
-    if (layout == NULL || url == NULL || url[0] == '\0' || length == 0
+    if (!rv_hls_byte_layout_is_valid(layout) || url == NULL
+        || url[0] == '\0' || length == 0
         || layout->count >= RV_HLS_BYTE_LAYOUT_MAX_ENTRIES
         || strlen(url) >= RV_HLS_BYTE_LAYOUT_URL_CAPACITY
         || resource_offset > UINT64_MAX - length
