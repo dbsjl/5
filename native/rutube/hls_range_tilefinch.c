@@ -2,7 +2,6 @@
 #include "hls_range_request.h"
 
 #include "hls_http_range.h"
-#include "tilefinch/navigation.h"
 #include "tilefinch/user_agent.h"
 #include "tilefinch/url.h"
 
@@ -18,7 +17,7 @@ static bool rv_hls_range_redirect_supported(const char *value)
 
 uint64_t rv_hls_tilefinch_enqueue_range(
     Budget *budget, BrowserSession *session,
-    const char *document_url, const char *resource_url,
+    struct ContentBlocker *content_blocker, const char *document_url, const char *resource_url,
     TilefinchRequestMode mode, TilefinchCredentialsMode credentials,
     uint64_t offset, size_t length,
     size_t maximum_response_bytes, size_t publication_bytes,
@@ -54,7 +53,7 @@ uint64_t rv_hls_tilefinch_enqueue_range(
     FetchRequestValidationError validation_error;
     if (!fetch_prepare_page_request_context(
             &authority, document_url, NULL, session, NULL,
-            session->content_blocker, &transport, &prepared,
+            content_blocker, &transport, &prepared,
             &validation_error))
         return 0;
 
