@@ -72,6 +72,15 @@ bool fetch_background_transport_take_fetch_result_consumed(
     strcpy(result->content_range, "bytes 10-13/100");
     return true;
 }
+bool browser_session_cookie_set_http_context(
+    struct BrowserSession *session, const TilefinchRequestContext *context,
+    const char *cookie)
+{
+    (void) session;
+    (void) context;
+    (void) cookie;
+    return true;
+}
 bool fetch_background_transport_cancel(uint64_t id, const char *reason)
 {
     assert(id == 7 && reason != NULL);
