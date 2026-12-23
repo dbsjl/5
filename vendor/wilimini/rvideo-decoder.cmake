@@ -88,5 +88,5 @@ target_link_libraries(rvideo_wilimini_decoder PUBLIC
     "${RVIDEO_WILIMINI_FFMPEG_PREFIX}/lib/libavformat.a"
     "${RVIDEO_WILIMINI_FFMPEG_PREFIX}/lib/libavcodec.a"
     "${RVIDEO_WILIMINI_FFMPEG_PREFIX}/lib/libavutil.a"
-    m pspaudio pspdisplay pspge pspctrl pspkernel)
+    m pspaudio pspdisplay pspge pspctrl)
 add_dependencies(rvideo_wilimini_decoder rvideo_wilimini_dependencies)
