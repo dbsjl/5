@@ -23,4 +23,8 @@ cmake --preset psp -DPython3_EXECUTABLE="$PYTHON_BIN" \
   -DCMAKE_C_FLAGS_MINSIZEREL="-Os -DNDEBUG" \
   -DKOMI_EXTRA_CMAKE="$ROOT/rvideo.cmake"
 cmake --build build-preset-psp --target rvideo-prx rvideo-elf -j8
+printf '%s\n' '--- rvideo-prx link command ---'
+cat build-preset-psp/CMakeFiles/rvideo-prx.dir/link.txt
+printf '%s\n' '--- rvideo-elf link command ---'
+cat build-preset-psp/CMakeFiles/rvideo-elf.dir/link.txt
 echo "RVideo output: $UPSTREAM/vendor/tilefinch/build-preset-psp/rvideo/"
