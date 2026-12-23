@@ -14,8 +14,8 @@ typedef struct {
        cancel() may run concurrently and must interrupt blocked reads promptly;
        it must not wait for read_resource() to return. */
     bool (*read_resource)(void *opaque, const char *url,
-                          uint64_t resource_offset, void *destination,
-                          size_t length);
+                          uint64_t resource_offset, uint64_t resource_length,
+                          void *destination, size_t length);
     void (*cancel)(void *opaque);
 } RvHlsByteSource;
 
