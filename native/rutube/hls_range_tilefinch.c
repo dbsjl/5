@@ -89,6 +89,61 @@ uint64_t rv_hls_tilefinch_enqueue_range(
 }
 
 
+static bool rv_hls_result_header(
+    const FetchResult *result, const char *name,
+    char *destination, size_t capacity)
+{
+    if (result == NULL || name == NULL || destination == NULL
+        || capacity == 0)
+        return false;
+    destination[0] = '\0';
+    size_t total = result->response_headers_length;
+    if (total == 0)
+        total = strnlen(result->response_headers,
+                        sizeof(result->response_headers));
+    if (total > sizeof(result->response_headers))
+        return false;
+
+    size_t name_length = strlen(name);
+    const char *cursor = result->response_headers;
+    const char *limit = cursor + total;
+    bool found = false;
+    while (cursor < limit) {
+        const char *line_end = memchr(cursor, '\n', (size_t)(limit - cursor));
+        if (line_end == NULL) line_end = limit;
+        const char *colon = memchr(cursor, ':', (size_t)(line_end - cursor));
+        if (colon != NULL && (size_t)(colon - cursor) == name_length) {
+            bool matches = true;
+            for (size_t i = 0; i < name_length; i++) {
+                unsigned char a = (unsigned char) cursor[i];
+                unsigned char b = (unsigned char) name[i];
+                if (a >= 'A' && a <= 'Z') a = (unsigned char)(a + ('a' - 'A'));
+                if (b >= 'A' && b <= 'Z') b = (unsigned char)(b + ('a' - 'A'));
+                if (a != b) { matches = false; break; }
+            }
+            if (matches) {
+                if (found) return false;
+                const char *value = colon + 1;
+                while (value < line_end && (*value == ' ' || *value == '\t'))
+                    value++;
+                const char *value_end = line_end;
+                while (value_end > value
+                       && (value_end[-1] == '\r' || value_end[-1] == ' '
+                           || value_end[-1] == '\t'))
+                    value_end--;
+                size_t value_length = (size_t)(value_end - value);
+                if (value_length == 0 || value_length >= capacity)
+                    return false;
+                memcpy(destination, value, value_length);
+                destination[value_length] = '\0';
+                found = true;
+            }
+        }
+        cursor = line_end < limit ? line_end + 1 : limit;
+    }
+    return found;
+}
+
 bool rv_hls_tilefinch_range_accept_headers(
     RvHlsRangeTransfer *transfer,
     const RvHlsTilefinchAuthority *authority,
@@ -116,8 +171,11 @@ bool rv_hls_tilefinch_range_accept_headers(
             true, false, &grant, &denied))
         return false;
 
-    if (!rv_hls_range_transfer_headers(
-            transfer, response->status_code, response->content_range, NULL))
+    char content_range[128];
+    if (!rv_hls_result_header(
+            response, "Content-Range", content_range, sizeof(content_range))
+        || !rv_hls_range_transfer_headers(
+            transfer, response->status_code, content_range, NULL))
         return false;
     return authority->expected_resource_length == 0
         || transfer->resource_length == authority->expected_resource_length;
@@ -162,9 +220,12 @@ bool rv_hls_tilefinch_range_complete(
         || response->received_body_bytes != transfer->expected
         || !rv_hls_range_transfer_complete(transfer))
         return false;
+    char content_range[128];
     uint64_t final_resource_length = 0;
-    if (!rv_hls_http_range_validate(
-            response->status_code, response->content_range, NULL,
+    if (!rv_hls_result_header(
+            response, "Content-Range", content_range, sizeof(content_range))
+        || !rv_hls_http_range_validate(
+            response->status_code, content_range, NULL,
             transfer->offset, transfer->expected, &final_resource_length))
         return false;
     return transfer->resource_length == 0
