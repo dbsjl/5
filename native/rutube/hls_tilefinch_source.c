@@ -575,8 +575,14 @@ void rv_hls_tilefinch_source_pump(RvHlsTilefinchSource *source)
                 continue;
             }
             __atomic_store_n(&read->request_id, id, __ATOMIC_RELEASE);
-            __atomic_store_n(&read->state, RV_HLS_READ_ACTIVE,
-                             __ATOMIC_RELEASE);
+            unsigned queued = RV_HLS_READ_QUEUED;
+            if (!__atomic_compare_exchange_n(
+                    &read->state, &queued, RV_HLS_READ_ACTIVE, false,
+                    __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+                (void) fetch_background_transport_cancel(
+                    id, "HLS read cancelled during admission");
+                continue;
+            }
             state = RV_HLS_READ_ACTIVE;
         }
 
@@ -596,8 +602,10 @@ void rv_hls_tilefinch_source_pump(RvHlsTilefinchSource *source)
                 read->scratch, sizeof(read->scratch), &received,
                 &read->response);
             if (poll == RV_HLS_TILEFINCH_RANGE_COMPLETE) {
-                __atomic_store_n(&read->state, RV_HLS_READ_DONE,
-                                 __ATOMIC_RELEASE);
+                unsigned active = RV_HLS_READ_ACTIVE;
+                (void) __atomic_compare_exchange_n(
+                    &read->state, &active, RV_HLS_READ_DONE, false,
+                    __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
             } else if (poll == RV_HLS_TILEFINCH_RANGE_ERROR) {
                 (void) fetch_background_transport_cancel(
                     id, "HLS byte range read failed");
