@@ -27,6 +27,9 @@ int main(void)
                                        "200", 100, 100, &total));
     assert(!rv_hls_http_range_validate(206, "bytes 0-18446744073709551616/*",
                                        "100", 0, 100, &total));
+    /* Inclusive range length must not wrap when last is UINT64_MAX. */
+    assert(!rv_hls_http_range_validate(206,
+        "bytes 0-18446744073709551615/*", NULL, 0, 1, &total));
     assert(!rv_hls_http_range_validate(206, "bytes 0-99/100", "100",
                                        UINT64_MAX, 1, &total));
     puts("HLS HTTP range validation tests passed");
