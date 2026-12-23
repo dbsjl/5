@@ -20,7 +20,7 @@ typedef struct {
 } RvHlsByteSource;
 
 typedef struct {
-    RvHlsByteLayout layout;
+    const RvHlsByteLayout *layout; /* owner keeps the validated layout alive */
     RvHlsByteSource resource;
     /* Accessed atomically: cancel may be called from another PSP thread.
        The owner must keep this object and resource opaque alive until all
