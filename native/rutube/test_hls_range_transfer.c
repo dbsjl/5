@@ -43,6 +43,19 @@ int main(void)
     assert(transfer.failed);
 
     assert(!rv_hls_range_transfer_init(&transfer, 0, 9, sizeof(output)));
+
+    /* The final representable byte is a valid one-byte range, but no
+       multi-byte range may wrap its inclusive end offset. */
+    assert(rv_hls_range_transfer_init(&transfer, UINT64_MAX, 1,
+                                      sizeof(output)));
+    assert(rv_hls_range_transfer_headers(
+        &transfer, 206,
+        "bytes 18446744073709551615-18446744073709551615/*", "1"));
+    assert(rv_hls_range_transfer_append(&transfer, output, first, 1));
+    assert(rv_hls_range_transfer_complete(&transfer));
+    assert(!rv_hls_range_transfer_init(&transfer, UINT64_MAX, 2,
+                                       sizeof(output)));
+
     puts("HLS range transfer tests passed");
     return 0;
 }
