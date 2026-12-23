@@ -141,7 +141,7 @@ static bool rv_hls_playlist_fetch(
     char *error, size_t error_size)
 {
     if (body_length != NULL) *body_length = 0;
-    if (error != NULL && error_size != 0) error[0] = '\\0';
+    if (error != NULL && error_size != 0) error[0] = '\0';
     if (context == NULL || destination == NULL || capacity == 0
         || body_length == NULL)
         return false;
@@ -253,7 +253,7 @@ static bool rv_hls_playlist_fetch(
     }
 
     if (!ok) {
-        if (error == NULL || error_size == 0 || error[0] == '\\0')
+        if (error == NULL || error_size == 0 || error[0] == '\0')
             rv_hls_error(error, error_size,
                          "HLS playlist request timed out or stalled");
         (void) fetch_background_transport_cancel(
