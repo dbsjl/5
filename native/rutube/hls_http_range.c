@@ -49,7 +49,7 @@ bool rv_hls_http_range_validate(long status_code,
     bool total_known = *p != '*';
     if (total_known && !parse_u64(&p, &total)) return false;
     if (*p != '\0' || first != requested_offset || last < first
-        || last - first + 1u != (uint64_t) requested_length
+        || last - first != (uint64_t) requested_length - 1u
         || (total_known && (total == 0 || last >= total))) return false;
 
     if (content_length != NULL && content_length[0] != '\0') {
