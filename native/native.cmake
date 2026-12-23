@@ -3,6 +3,7 @@
 set(KOMI_NATIVE_DIR "${CMAKE_CURRENT_LIST_DIR}/../vendor/komi-tube/native")
 set(RVIDEO_APP_DIR "${CMAKE_CURRENT_LIST_DIR}/app")
 set(RVIDEO_RUTUBE_DIR "${CMAKE_CURRENT_LIST_DIR}/rutube")
+set(RVIDEO_WILIMINI_ROOT "${CMAKE_CURRENT_LIST_DIR}/../vendor/wilimini")
 
 if(NOT PSP OR NOT PSP_BROWSER_LIBCURL_TRANSPORT OR PSP_BROWSER_CURL_STUB)
     return()
@@ -99,11 +100,18 @@ rvideo_program(rvideo "RVideo — RuTube"
         "fonts/LICENSE-TilefinchSans.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-TilefinchSans.txt"
         "fonts/LICENSE-Unifont.txt=${CMAKE_CURRENT_SOURCE_DIR}/fonts/LICENSE-Unifont.txt")
 
-# Compile the vendored WiliMini decoder in isolation. It is intentionally not
-# selected for playback until the RuTube source and GE presenter are wired.
+# Build the decoder and GE YUV renderer into the application binaries. The
+# playback entry point remains on Tilefinch until the HLS byte-source adapter
+# and the presenter/display lifecycle have both been implemented.
 option(RVIDEO_BUILD_WILIMINI_DECODER "Build WiliMini PSP decoder and patched FFmpeg" ON)
 if(RVIDEO_BUILD_WILIMINI_DECODER)
-    include("${CMAKE_CURRENT_LIST_DIR}/../vendor/wilimini/rvideo-decoder.cmake")
-    add_dependencies(rvideo-prx rvideo_wilimini_decoder)
-    add_dependencies(rvideo-elf rvideo_wilimini_decoder)
+    include("${RVIDEO_WILIMINI_ROOT}/rvideo-decoder.cmake")
+    foreach(target rvideo-prx rvideo-elf)
+        target_sources(${target} PRIVATE
+            "${RVIDEO_WILIMINI_ROOT}/client/ge_yuv_renderer.cpp")
+        target_include_directories(${target} PRIVATE
+            "${RVIDEO_WILIMINI_ROOT}/decoder/include"
+            "${RVIDEO_WILIMINI_ROOT}/client")
+        target_link_libraries(${target} PRIVATE rvideo_wilimini_decoder)
+    endforeach()
 endif()
