@@ -137,9 +137,11 @@ static void rv_hls_apply_response_cookies(
 
 static bool rv_hls_playlist_fetch(
     RvHlsFetchContext *context, const char *url,
-    char *destination, size_t capacity, size_t *body_length)
+    char *destination, size_t capacity, size_t *body_length,
+    char *error, size_t error_size)
 {
     if (body_length != NULL) *body_length = 0;
+    if (error != NULL && error_size != 0) error[0] = '\\0';
     if (context == NULL || destination == NULL || capacity == 0
         || body_length == NULL)
         return false;
@@ -154,15 +156,21 @@ static bool rv_hls_playlist_fetch(
     FetchPreparedPageRequest prepared;
     FetchRequest stream_request;
     if (!rv_hls_prepare_request(context, url, &transport,
-                                &stream_request, &prepared))
+                                &stream_request, &prepared)) {
+        rv_hls_error(error, error_size, "HLS request rejected by request policy");
         return false;
+    }
 
     FetchBackgroundEnqueueStatus enqueue_status =
         FETCH_BACKGROUND_ENQUEUE_UNAVAILABLE;
     uint64_t id =
         fetch_background_transport_enqueue_media_stream_sized_diagnosed(
             url, &stream_request, capacity, 30000, 8192, &enqueue_status);
-    if (id == 0) return false;
+    if (id == 0) {
+        snprintf(error, error_size, "HLS transport enqueue failed (status=%d)",
+                 (int) enqueue_status);
+        return false;
+    }
 
     uint64_t started = sceKernelGetSystemTimeWide();
     size_t used = 0;
@@ -183,6 +191,10 @@ static bool rv_hls_playlist_fetch(
                 headers_seen = true;
                 bool admitted = rv_hls_response_admitted(
                     context, url, headers);
+                if (!admitted)
+                    snprintf(error, error_size,
+                             "HLS response rejected (HTTP %ld)",
+                             headers->status_code);
                 fetch_result_free(headers);
                 if (!admitted) break;
             } else {
@@ -227,10 +239,13 @@ static bool rv_hls_playlist_fetch(
         fetch_background_transport_cooperate(sceKernelGetSystemTimeWide());
     }
 
-    if (!ok)
+    if (!ok) {
+        if (error == NULL || error_size == 0 || error[0] == '\\0')
+            rv_hls_error(error, error_size,
+                         "HLS playlist request timed out or stalled");
         (void) fetch_background_transport_cancel(
             id, "RuTube HLS playlist fetch failed");
-    else
+    } else
         *body_length = used;
     return ok;
 }
@@ -483,8 +498,8 @@ bool rv_hls_tilefinch_open_vod(
     for (unsigned depth = 0; depth < 3; depth++) {
         if (!rv_hls_playlist_fetch(
                 &fetch, active_url, playlist,
-                RV_HLS_TILEFINCH_PLAYLIST_LIMIT, &playlist_length)) {
-            rv_hls_error(error, error_size, "could not fetch HLS playlist");
+                RV_HLS_TILEFINCH_PLAYLIST_LIMIT, &playlist_length,
+                error, error_size)) {
             goto done;
         }
         memset(&info, 0, sizeof(info));
