@@ -38,6 +38,10 @@ jobs:
         run: |
           cc -std=c11 -Wall -Wextra -Werror -I native/rutube -I vendor/komi-tube/vendor/tilefinch/include native/rutube/hls_http_range.c native/rutube/hls_range_request.c native/rutube/test_hls_range_request.c -o /tmp/rvideo-hls-request-test
           /tmp/rvideo-hls-request-test
+      - name: Test Tilefinch HLS Range response bridge on host
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I native/rutube -I vendor/komi-tube/vendor/tilefinch/include native/rutube/hls_http_range.c native/rutube/hls_range_transfer.c native/rutube/hls_range_tilefinch.c native/rutube/test_hls_range_tilefinch.c -o /tmp/rvideo-hls-tilefinch-range-test
+          /tmp/rvideo-hls-tilefinch-range-test
       - name: Test HLS range transfer state on host
         run: |
           cc -std=c11 -Wall -Wextra -Werror -I native/rutube native/rutube/hls_http_range.c native/rutube/hls_range_transfer.c native/rutube/test_hls_range_transfer.c -o /tmp/rvideo-hls-transfer-test
