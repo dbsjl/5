@@ -1,0 +1,48 @@
+# RVideo integration notes
+
+This directory is a source snapshot of the WiliMini PSP decoder at
+`23f4d4ff423544a40bc2ada772ecf9823d8d944e`. It is not yet a linked backend.
+
+## Verified build boundary
+
+RVideo's current build enters through `scripts/build_rvideo.sh`, configures
+the pinned Tilefinch PSP project, and injects `native/native.cmake` through
+`rvideo.cmake`. The native target currently links Tilefinch's media
+libraries and the PSP transport libraries; it does not define WiliMini's
+`pspvideo` static target or link WiliMini's PSP FFmpeg archives.
+
+WiliMini's decoder is not a standalone drop-in archive. Its upstream CMake
+build compiles `decoder/src/player.c` plus VFPU and ME pipeline objects,
+includes the platform headers, and links a PSP-specific FFmpeg build. The
+H.264 ME pipeline relies on upstream FFmpeg patches, especially
+`0004-psp-me-frame-pipeline.patch`, which adds decoder hooks. Linking the
+current Tilefinch software decoder in place of that FFmpeg build would not
+satisfy the ABI or behavior expected by this player.
+
+The decoder source also includes `psp_profile.h`; this header is not present
+in the pinned upstream tree as a tracked source file. It is supplied by the
+upstream build/dependency environment and must be traced before compiling.
+The small `decoder/Makefile` in the upstream snapshot includes
+`decoder.mk`, which is not part of the tracked upstream tree; it is not a
+usable build entry point by itself. Use the upstream root CMake configuration
+as the authoritative build description.
+
+## Integration sequence
+
+1. Reproduce WiliMini's FFmpeg build and exact PSP patch set as a separately
+   namespaced dependency. Do not reuse Tilefinch FFmpeg objects or headers.
+2. Build `pspvideo` and its ME bridge against that exact FFmpeg installation.
+3. Add an RVideo presenter adapter for `PspVideoPresenter` using the existing
+   PSP GE display path, with ownership and frame lifetime matching the API.
+4. Implement a bounded, cancellable RuTube source adapter. A live HLS playlist
+   cannot be exposed as a pretend random-access file: the adapter must provide
+   stable byte offsets over a remuxed/virtual seekable stream, or use an
+   explicit non-seekable/live mode with seeking disabled.
+5. Wire cancellation, exit, and power lifecycle before enabling the backend.
+   Keep Tilefinch playback selectable until hardware validation is complete.
+
+## Current state
+
+The decoder and its minimal logging/device platform support are vendored.
+No RVideo source file calls `psp_video_play()`; no RuTube source or GE
+presenter adapter exists yet. No PSP binary has been built from this port.
