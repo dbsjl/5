@@ -61,3 +61,10 @@ ELF/PRX targets on this branch. This is compile validation only: the archive
 is not linked into the RVideo executable and the existing Tilefinch playback
 path remains active. The GitHub Actions PSP build is now enabled for this
 branch so compile errors can be caught without using the PSP.
+
+The WiliMini GE YUV presenter implementation (`client/ge_yuv_renderer.cpp`
+and its header) is now vendored as a reference for the RVideo presenter
+adapter. It still needs to be wrapped in RVideo's display-surface lifecycle:
+claim/release the 8888 video scanout, start/finish the GE list, and ensure
+the frame planes remain valid until GE completion. It is not yet called by
+the RVideo executable.
