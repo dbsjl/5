@@ -46,3 +46,18 @@ as the authoritative build description.
 The decoder and its minimal logging/device platform support are vendored.
 No RVideo source file calls `psp_video_play()`; no RuTube source or GE
 presenter adapter exists yet. No PSP binary has been built from this port.
+
+## Build milestone added on the port branch
+
+`rvideo-decoder.cmake` now defines an isolated PSP FFmpeg ExternalProject
+using the pinned n6.1.2 revision and the exact WiliMini patch series. The
+configuration includes the MPEG-TS demuxer in addition to MOV/FLV so a future
+RuTube HLS adapter can feed concatenated TS segments. It also compiles the
+WiliMini decoder in SC-only mode as a first build milestone; this avoids
+claiming the ME backend is ready before the bridge loader is integrated.
+
+`native/native.cmake` makes the decoder build a dependency of both RVideo
+ELF/PRX targets on this branch. This is compile validation only: the archive
+is not linked into the RVideo executable and the existing Tilefinch playback
+path remains active. The GitHub Actions PSP build is now enabled for this
+branch so compile errors can be caught without using the PSP.
