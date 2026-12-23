@@ -27,6 +27,10 @@ typedef struct {
 bool rv_hls_virtual_source_init(RvHlsVirtualSource *source,
                                 const RvHlsByteLayout *layout,
                                 const RvHlsByteSource *resource);
+/* Returns zero at virtual EOF, a positive byte count for data copied,
+ * and -1 when the first required resource read fails. If a later resource
+ * fails after an earlier span was copied, returns that prefix length; the
+ * caller can retry from offset + returned_count. */
 int rv_hls_virtual_source_read_at(void *opaque, int64_t offset,
                                   void *destination, int bytes);
 void rv_hls_virtual_source_cancel(void *opaque);
